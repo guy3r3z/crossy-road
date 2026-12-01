@@ -318,7 +318,7 @@ function showOver(cause){
 function reset(){
   lanes.forEach(function(L){scene.remove(L.g)});lanes.clear();genRow=-1;runT='grass';runLeft=0;lastType='';
   ensureLanes(30);
-  P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
+  pm.rotation.z=0;pm.scale.set(1,1,1);P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
   pivot.rotation.y=0;pivot.visible=true;pivot.scale.set(1,1,1);pivot.position.set(0,0,0);
   score=0;chase=-6;started=false;deadT=0;warn.className='';hud();
 }
@@ -556,7 +556,7 @@ function step(dt){
     shadow.position.set(P.x,0.02,z);if(!SUPER)shadow.visible=true;shadow.scale.setScalar(1-P.y*0.5);
   }else if(P.dead){
     var D=P.dead;D.t+=dt;deadT=D.t;shadow.visible=false;
-    if(D.kind==='car'||D.kind==='train'){pm.scale.set(1.4,Math.max(0.08,1-D.t*6),1.2);pivot.position.y=0}
+    if(D.kind==='car'||D.kind==='train'){var u=Math.min(1,D.t*4);pm.scale.set(1,1,1);pm.rotation.z=u*Math.PI/2;pivot.position.y=Math.sin(u*Math.PI)*0.5}
     else if(D.kind==='water'){pivot.position.y=Math.max(-1,-D.t*1.5);pm.scale.setScalar(Math.max(0.1,1-D.t*0.5))}
     if(D.t>0.6&&state==='dead'&&ov.className==='hide')showOver(D.kind);
   }
