@@ -297,8 +297,17 @@ pm.add(bodyG);pm.add(headG);
 pm.add(B(mat.beak,0.07,0.18,0.07,0.12,0.09,0.02));pm.add(B(mat.beak,0.07,0.18,0.07,-0.12,0.09,0.02)); // legs
 pm.add(B(mat.beak,0.14,0.04,0.14,0.12,0.02,-0.03));pm.add(B(mat.beak,0.14,0.04,0.14,-0.12,0.02,-0.03)); // feet
 var fist=B(mat.white,0.22,0.22,0.46,0.0,0.4,-0.62);fist.visible=false;pm.add(fist);
+var splat=new T.Group(); // flat chicken shown when run over (a real flattened chicken, not a squashed box)
+(function(){
+  function f(m,sx,sz,x,z,ry){var o=B(m,sx,0.05,sz,x,0.03,z);if(ry)o.rotation.y=ry;splat.add(o)}
+  f(cMat,0.5,0.62,0,0.05);f(cMat,0.36,0.42,-0.44,0.08,0.35);f(cMat,0.36,0.42,0.44,0.08,-0.35);f(cMat,0.3,0.26,0,0.48);
+  f(cMat,0.34,0.34,0,-0.42);f(mat.beak,0.14,0.14,0,-0.66);f(mat.comb,0.1,0.2,0,-0.42);
+  f(mat.black,0.05,0.05,0.19,-0.5);f(mat.black,0.05,0.05,-0.19,-0.5);f(mat.comb,0.06,0.08,0,-0.6);
+  f(mat.beak,0.22,0.07,-0.2,0.66,0.3);f(mat.beak,0.22,0.07,0.2,0.66,-0.3);
+  splat.visible=false;
+})();
 var glow=new T.PointLight(0xffe9a0,0,11);glow.position.set(0,1.1,0);
-var pivot=new T.Group();pivot.add(pm);pivot.add(glow);scene.add(pivot);
+var pivot=new T.Group();pivot.add(pm);pivot.add(splat);pivot.add(glow);scene.add(pivot);
 var shadow=new T.Mesh(new T.CircleGeometry(0.4,8),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.28}));
 shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
@@ -318,7 +327,7 @@ function showOver(cause){
 function reset(){
   lanes.forEach(function(L){scene.remove(L.g)});lanes.clear();genRow=-1;runT='grass';runLeft=0;lastType='';
   ensureLanes(30);
-  pm.rotation.z=0;pm.scale.set(1,1,1);P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
+  pm.rotation.z=0;pm.scale.set(1,1,1);pm.visible=true;splat.visible=false;P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
   pivot.rotation.y=0;pivot.visible=true;pivot.scale.set(1,1,1);pivot.position.set(0,0,0);
   score=0;chase=-6;started=false;deadT=0;warn.className='';hud();
 }
@@ -556,7 +565,7 @@ function step(dt){
     shadow.position.set(P.x,0.02,z);if(!SUPER)shadow.visible=true;shadow.scale.setScalar(1-P.y*0.5);
   }else if(P.dead){
     var D=P.dead;D.t+=dt;deadT=D.t;shadow.visible=false;
-    if(D.kind==='car'||D.kind==='train'){pm.rotation.z=0;pm.scale.set(1,Math.max(0.3,1-D.t*8),1);pivot.position.y=0} // flattened, same outline, still a chicken
+    if(D.kind==='car'||D.kind==='train'){pm.visible=false;splat.visible=true;var u=Math.min(1,D.t*8);splat.scale.set(0.6+0.4*u,1,0.6+0.4*u);pivot.position.y=0}
     else if(D.kind==='water'){pivot.position.y=Math.max(-1,-D.t*1.5);pm.scale.setScalar(Math.max(0.1,1-D.t*0.5))}
     if(D.t>0.6&&state==='dead'&&ov.className==='hide')showOver(D.kind);
   }
