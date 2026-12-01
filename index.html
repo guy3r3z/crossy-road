@@ -324,6 +324,7 @@ function die(kind){
   else if(kind==='water')blip(500,80,0.4,'sine',0.08);
   if(score>best){best=score;lss('cr-best',String(best))}
   hud();warn.className='';
+  if(SUPER)toggleSuper(true); // dying ends SUPER mode
 }
 
 /* ---------- hopping ---------- */
@@ -380,7 +381,7 @@ function checkHits(){
 /* ---------- SUPER MODE (type S U P E R) ---------- */
 var held={f:false,b:false,l:false,r:false}, falling=[];
 function banner(t,ms){var b=document.getElementById('banner');b.textContent=t;b.className='hud on';setTimeout(function(){b.className='hud'},ms||2500)}
-function toggleSuper(){
+function toggleSuper(byDeath){
   SUPER=!SUPER;glow.intensity=SUPER?1.8:0;cMat.emissive.setHex(SUPER?0x3a3418:0x000000);document.getElementById('superTag').style.display=SUPER?'block':'none';
   held.f=held.b=held.l=held.r=false;
   if(SUPER){
@@ -390,7 +391,7 @@ function toggleSuper(){
     P.x=Math.round(P.x);P.row=Math.round(P.rz);P.swim=false;P.y=0;bodyG.rotation.x=0;bodyG.position.y=0.3;headG.position.set(0,0,0);wL.rotation.x=wR.rotation.x=0;wL.position.set(-0.42,0.05,0);wR.position.set(0.42,0.05,0);wL.scale.set(1,1,1);wR.scale.set(1,1,1);fist.visible=false;
     var L=lanes.get(P.row);
     if(L&&L.type==='river'&&P.alive){var hit=null;for(var i=0;i<L.logs.length;i++){var g=L.logs[i];if(Math.abs(g.x-P.x)<g.len/2+0.1){hit=g;break}}if(hit){P.ride=hit;P.off=P.x-hit.x}else die('water')}
-    banner('SUPER MODE OFF',1500);
+    banner(byDeath?'SUPER MODE LOST':'SUPER MODE OFF',1500);
   }
 }
 function treeHit(x,wz){
@@ -463,6 +464,7 @@ var KEYS={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',Key
 var seq='',seqT=0;
 window.addEventListener('keyup',function(e){var d=KEYS[e.code];if(d)held[d]=false});
 window.addEventListener('blur',function(){held.f=held.b=held.l=held.r=false});
+document.addEventListener('visibilitychange',function(){held.f=held.b=held.l=held.r=false});
 window.addEventListener('keydown',function(e){
   if(e.repeat)return;
   var d=KEYS[e.code],nw=performance.now();
