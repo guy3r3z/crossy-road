@@ -21,3 +21,8 @@ A game for guyerez.org, exact title **"Crossy Road?"** (with the question mark).
 - Rendering at low res scaled up pixelated (`fit`, `pp-pixsize` / `pp-pixel` / `pp-ratio` respected), dark/light/Halloween palettes. `?debug` exposes `window.__cr`.
 - Not done yet: leaderboard, cloud save, coins, characters, music.
 - Sound: only tiny reactions to what the player does (hop, bump into a tree, landing on a log, death). Guy did NOT want sounds that play for no reason (train warning beeps and rumble were removed). Mouse look while locked is direct 1:1 (no smoothing, 0.0025 rad per pixel).
+
+## SUPER MODE (secret, type S U P E R on the keyboard; typing it again turns it off)
+- Chicken gets a Naruto look (orange jacket, headband, spiky hair) and runs leaning forward with wings swept back. Hold WASD/arrows to run smoothly (continuous `P.rz`/`P.x`, `SUPER_SPEED` 9.5, `superMove`), camera-relative (view axis assist within 0.45 rad). Swims in rivers (slower, half sunk), rides logs when standing on one. Cars and trains still kill. Touch devices can't activate it.
+- **E punches** (`punch`/`punchHit`): trees in front (up to 2.1 away) are knocked over in the facing axis (`knock`, `updateFalling`, 0.55 s fall, ~2.4 long). On landing (`treeLand`) any car under the trunk is destroyed (`destroyCar`: wreck, smoke, gone after 14 s).
+- **Traffic** (`updateRoad`): each car brakes for a slower/stopped car or wreck ahead (cars in a lane are sorted along the travel direction); a car that comes to a stop has a 3% chance (once per stop) to crash into the car in front: both become wrecks. Stopped cars are not lethal, only cars faster than v>1.
