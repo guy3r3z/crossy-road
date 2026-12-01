@@ -232,20 +232,16 @@ var pivot=new T.Group();pivot.add(pm);scene.add(pivot);
 var shadow=new T.Mesh(new T.CircleGeometry(0.4,8),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.28}));
 shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
-var eagle=new T.Group();
-eagle.add(B(mat.dark,0.6,0.5,1.1,0,0,0));eagle.add(B(mat.dark,3.2,0.1,0.7,0,0.1,0));eagle.add(B(mat.white,0.4,0.35,0.4,0,0.2,-0.6));eagle.add(B(mat.beak,0.15,0.12,0.25,0,0.12,-0.85));
-eagle.visible=false;scene.add(eagle);
-
 /* ---------- state ---------- */
 var state='title', score=0, best=parseInt(ls('cr-best'),10)||0, chase=-6, started=false, deadT=0;
 var elScore=document.getElementById('score'),elBest=document.getElementById('best'),ov=document.getElementById('ov'),ovbox=document.getElementById('ovbox'),warn=document.getElementById('warn');
 function hud(){elScore.textContent=score;elBest.textContent='BEST '+best}
 function showTitle(){
-  ovbox.innerHTML='<h1>CROSSY ROAD?</h1><p>'+(IS_TOUCH?'TAP TO HOP FORWARD<br>SWIPE TO TURN AND GO BACK':'W A S D OR ARROWS TO HOP<br>CLICK TO LOCK THE MOUSE AND LOOK<br>ESC RELEASES IT')+'</p><p>CARS, TRAINS, RIVERS<br>AND A HUNGRY EAGLE</p><p class="big blink">'+(IS_TOUCH?'TAP TO START':'PRESS ANY KEY')+'</p>';
+  ovbox.innerHTML='<h1>CROSSY ROAD?</h1><p>'+(IS_TOUCH?'TAP TO HOP FORWARD<br>SWIPE TO TURN AND GO BACK':'W A S D OR ARROWS TO HOP<br>CLICK TO LOCK THE MOUSE AND LOOK<br>ESC RELEASES IT')+'</p><p>WATCH OUT FOR CARS,<br>TRAINS AND RIVERS</p><p class="big blink">'+(IS_TOUCH?'TAP TO START':'PRESS ANY KEY')+'</p>';
   ov.className='';
 }
 function showOver(cause){
-  var why={car:'SPLAT!',train:'CHOO CHOO!',water:'SPLASH!',eagle:'EAGLE!'}[cause]||'OUCH!';
+  var why={car:'SPLAT!',train:'CHOO CHOO!',water:'SPLASH!'}[cause]||'OUCH!';
   ovbox.innerHTML='<h1>'+why+'</h1><p class="big">SCORE '+score+'</p><p>BEST '+best+'</p><p class="big blink">'+(IS_TOUCH?'TAP TO RETRY':'PRESS SPACE TO RETRY')+'</p>';
   ov.className='';
 }
@@ -253,7 +249,7 @@ function reset(){
   lanes.forEach(function(L){scene.remove(L.g)});lanes.clear();genRow=-1;runT='grass';runLeft=0;lastType='';
   ensureLanes(30);
   P.x=0;P.row=0;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
-  pivot.rotation.y=0;pivot.visible=true;pivot.scale.set(1,1,1);pivot.position.set(0,0,0);eagle.visible=false;
+  pivot.rotation.y=0;pivot.visible=true;pivot.scale.set(1,1,1);pivot.position.set(0,0,0);
   score=0;chase=-6;started=false;deadT=0;warn.className='';hud();
 }
 function startGame(){state='play';ov.className='hide';audio()}
@@ -262,10 +258,8 @@ function die(kind){
   P.alive=false;P.dead={kind:kind,t:0};P.hop=null;P.queued=null;state='dead';deadT=0;
   if(kind==='car'||kind==='train')blip(220,50,0.35,'sawtooth',0.07);
   else if(kind==='water')blip(500,80,0.4,'sine',0.08);
-  else blip(700,200,0.5,'triangle',0.06);
   if(score>best){best=score;lss('cr-best',String(best))}
   hud();warn.className='';
-  if(kind==='eagle'){eagle.visible=true;eagle.position.set(pivot.position.x,7,pivot.position.z+4)}
 }
 
 /* ---------- hopping ---------- */
@@ -348,8 +342,7 @@ stage.addEventListener('mouseup',function(e){if(state!=='play')pointerUp(e.clien
 var cam={fx:0,fz:0,yaw:0.35,pit:0.85,d:13};
 function updateCamera(dt){
   var tz=-(P.hop?P.hop.fr+(P.hop.tr-P.hop.fr)*ease(P.hop.t):P.row)-2.2, tx=P.x*0.6;
-  if(state==='dead'&&P.dead&&P.dead.kind==='eagle'){tz=cam.fz;tx=cam.fx}
-  var k=1-Math.exp(-6*dt);cam.fx+=(tx-cam.fx)*k;cam.fz+=(tz-cam.fz)*k;
+    var k=1-Math.exp(-6*dt);cam.fx+=(tx-cam.fx)*k;cam.fz+=(tz-cam.fz)*k;
   var yawT=0.35+(mouseSeen?mx*1.1:0), pitT=0.85+(mouseSeen?-my*0.4:0);
   if(locked){yawT=lyaw;pitT=lpit}else{yawT=clamp(yawT,-1.1,1.5);pitT=clamp(pitT,0.45,1.3)}
   if(locked){cam.yaw=yawT;cam.pit=pitT}else{var kk=1-Math.exp(-8*dt);cam.yaw+=(yawT-cam.yaw)*kk;cam.pit+=(pitT-cam.pit)*kk}
@@ -375,14 +368,6 @@ function step(dt){
     else{P.sx=P.sy=1}
     if(P.alive&&P.ride){P.x=P.ride.x+P.off;if(Math.abs(P.x)>HALF+1.6)die('water')}
     if(P.alive)checkHits();
-    // eagle chase
-    if(started&&P.alive){
-      chase+=dt*(0.5+difficulty(P.maxRow)*0.35);
-      if(chase<P.maxRow-5)chase=P.maxRow-5;
-      var gap=P.row-chase;
-      warn.className=gap<2.6?'on':'';
-      if(gap<=0.3)die('eagle');
-    }
   }
   // player visuals
   var z=P.hop?-(P.hop.fr+(P.hop.tr-P.hop.fr)*ease(Math.min(1,P.hop.t))):-P.row;
@@ -395,12 +380,6 @@ function step(dt){
     var D=P.dead;D.t+=dt;deadT=D.t;shadow.visible=false;
     if(D.kind==='car'||D.kind==='train'){pm.scale.set(1.4,Math.max(0.08,1-D.t*6),1.2);pivot.position.y=0}
     else if(D.kind==='water'){pivot.position.y=Math.max(-1,-D.t*1.5);pm.scale.setScalar(Math.max(0.1,1-D.t*0.5))}
-    else{
-      var a=Math.min(1,D.t/0.6);
-      eagle.position.x=pivot.position.x;eagle.position.z=pivot.position.z+4*(1-a);eagle.position.y=7*(1-a)+0.9*a+(D.t>0.6?(D.t-0.6)*10:0);
-      eagle.rotation.z=Math.sin(D.t*14)*0.25;
-      if(D.t>0.6){pivot.position.y=0.5+(D.t-0.6)*10;pivot.position.z=eagle.position.z}
-    }
     if(D.t>0.6&&state==='dead'&&ov.className==='hide')showOver(D.kind);
   }
   updateCamera(dt);

@@ -17,7 +17,7 @@ A game for guyerez.org, exact title **"Crossy Road?"** (with the question mark).
 
 ## Design (decided by Guy, first version)
 - **3D voxel Crossy Road clone** with three.js r128 (cdnjs). WASD / arrows hop (world axes: W = forward, away from the camera); click locks the mouse (Pointer Lock, Esc releases) and mouse movement orbits the camera freely; while locked WASD is camera-relative (view snapped to quarter turns); unlocked, mouse position tilts the camera and WASD uses world axes; touch: tap = forward, swipe = turn/back, camera fixed. Space = forward / retry. Twist (the "?") not decided yet.
-- Endless lanes generated ahead (`makeLane`, `ensureLanes`, `pruneLanes`): grass with trees, road with cars/trucks, river with logs (ride them, water = death), rail with a warning light then a train. Eagle chase: `chase` row creeps forward, staying at least 5 rows behind the furthest row; catch = eagle death. Score = furthest row, best in `localStorage cr-best`.
+- Endless lanes generated ahead (`makeLane`, `ensureLanes`, `pruneLanes`): grass with trees, road with cars/trucks, river with logs (ride them, water = death), rail with a warning light then a train. No eagle (Guy removed it); standing still is safe. Score = furthest row, best in `localStorage cr-best`.
 - Rendering at low res scaled up pixelated (`fit`, `pp-pixsize` / `pp-pixel` / `pp-ratio` respected), dark/light/Halloween palettes. `?debug` exposes `window.__cr`.
 - Not done yet: leaderboard, cloud save, coins, characters, music.
 - No sound effects at all (Guy asked to remove them); `blip` is a stub. Mouse look while locked is direct 1:1 (no smoothing, 0.0025 rad per pixel).
