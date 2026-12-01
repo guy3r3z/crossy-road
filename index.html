@@ -261,9 +261,9 @@ function mesh(g,m,sx,sy,sz,px,py,pz){var o=new T.Mesh(g,m);o.castShadow=sx<30;o.
 function B(m,sx,sy,sz,px,py,pz){return mesh(box,m,sx,sy,sz,px,py,pz)}
 
 // dashed road line texture
-var lineTex=(function(){var c=document.createElement('canvas');c.width=16;c.height=4;var x=c.getContext('2d');x.clearRect(0,0,16,4);x.fillStyle='#e8e8e8';x.fillRect(0,1,8,2);var t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.magFilter=T.NearestFilter;t.minFilter=T.NearestFilter;t.wrapS=T.RepeatWrapping;t.repeat.set(16,1);return t})();
+var lineTex=(function(){var c=document.createElement('canvas');c.width=16;c.height=4;var x=c.getContext('2d');x.clearRect(0,0,16,4);x.fillStyle='#e8e8e8';x.fillRect(0,1,8,2);var t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.magFilter=T.NearestFilter;t.minFilter=T.NearestFilter;t.wrapS=T.RepeatWrapping;t.repeat.set(60,1);return t})();
 var lineMat=new T.MeshBasicMaterial({map:lineTex,transparent:true});
-var linePlane=new T.PlaneGeometry(64,1);
+var linePlane=new T.PlaneGeometry(240,1);
 
 /* ---------- audio (tiny synth, starts on first input) ---------- */
 var AC=null;
@@ -271,7 +271,7 @@ function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioCont
 function blip(f1,f2,d,type,vol){var a=AC;if(!a)return;try{var o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.setValueAtTime(f1,a.currentTime);o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+d);g.gain.setValueAtTime(vol||0.05,a.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
 
 /* ---------- lanes ---------- */
-var LANE_W=64, HALF=8; // playable columns -8..8
+var LANE_W=240; // lane floors are this wide and follow the player sideways, so the world is endless left and right
 var lanes=new Map(), genRow=-1, runT='grass', runLeft=0, lastDir=1, lastType='';
 function pickRun(i){
   var r=Math.random(),t;
@@ -299,28 +299,52 @@ function carMesh(len,m){
   var gl=new T.Mesh(glowGeo,glowMat);gl.rotation.x=-Math.PI/2;gl.position.set(len/2+1.5,0.06,0);gl.userData.glow=true;g.add(gl); // headlight pool on the road
   return g;
 }
+function treeP(i,tx){var a=Math.abs(tx);var p=0.17+0.11*smooth(10,20,a);if(i<=2&&a<=8)p=0;return p}
+function treeHash(L,tx){var v=Math.sin(L.i*12.9898+tx*78.233+L.seed)*43758.5453;return v-Math.floor(v)}
+function addTile(L,tx){if(L.knocked.has(tx))return;if(treeHash(L,tx)<treeP(L.i,tx)){treeAt(L.g,tx,L);L.blocked.add(tx)}}
+function fillTrees(L,lo,hi){ // makes sure tiles lo..hi-1 have their trees
+  if(L.tlo===null){L.tlo=lo;L.thi=lo}
+  while(L.tlo>lo){L.tlo--;addTile(L,L.tlo)}
+  while(L.thi<hi){addTile(L,L.thi);L.thi++}
+}
+function updateTrees(){
+  var lo=Math.round(P.x)-34,hi=lo+69;
+  lanes.forEach(function(L){
+    if(L.type!=='grass')return;
+    fillTrees(L,lo,hi);
+    if(L.thi-L.tlo>110){ // forget far-away trees (they come back from the hash if you return)
+      L.trees.forEach(function(t,tx){if(tx<lo-12||tx>hi+12){L.g.remove(t);L.trees.delete(tx);L.blocked.delete(tx)}});
+      L.tlo=Math.max(L.tlo,lo-12);L.thi=Math.min(L.thi,hi+12);
+    }
+  });
+}
+function followFloors(){
+  var sx=Math.round(P.x/8)*8,px=Math.round(P.x/3)*3-9;
+  lanes.forEach(function(L){for(var i=0;i<L.follow.length;i++)L.follow[i].position.x=sx;if(L.post)L.post.position.x=px});
+  ground.position.x=Math.round(P.x/16)*16;ground.position.z=-Math.round(curRZ()/16)*16;
+}
+function slotFree(L,list,c,nx){
+  for(var i=0;i<list.length;i++){var o=list[i];if(o!==c&&Math.abs(nx-o.x)<(c.len+o.len)/2+0.6)return false}
+  for(var j=0;j<L.obst.length;j++){var b=L.obst[j];if(nx>b.x0-c.len/2-0.6&&nx<b.x1+c.len/2+0.6)return false}
+  return true;
+}
 function makeLane(i){
   if(runLeft<=0)pickRun(i);
   var type=i<=2?'grass':runT; if(i>2)runLeft--;
   if(i<=2&&runLeft<=0){runT='grass'}
   var g=new T.Group();g.position.z=-i;scene.add(g);
-  var L={i:i,type:type,g:g,cars:[],logs:[],blocked:new Set(),trees:new Map(),obst:[],dir:(type===lastType)?-lastDir:(Math.random()<0.5?-1:1),speed:0,train:null};
+  var L={i:i,type:type,g:g,cars:[],logs:[],blocked:new Set(),trees:new Map(),knocked:new Set(),tlo:null,thi:null,seed:Math.random()*1000,follow:[],post:null,obst:[],dir:(type===lastType)?-lastDir:(Math.random()<0.5?-1:1),speed:0,train:null};
   lastType=type;lastDir=L.dir;
   var d=difficulty(i);
   if(type==='grass'){
-    g.add(B(i%2?mat.grassA:mat.grassB,LANE_W,0.4,1,0,-0.2,0));
-    for(var x=-30;x<=30;x++){
-      var inside=Math.abs(x)<=HALF;
-      var p=inside?(i<=2?0:0.17):0.55;
-      if(i<=2&&!inside&&Math.abs(x)<=HALF+1)p=0.2;
-      if(Math.random()<p){treeAt(g,x,L);if(inside)L.blocked.add(x)}
-    }
+    var gf=B(i%2?mat.grassA:mat.grassB,LANE_W,0.4,1,0,-0.2,0);g.add(gf);L.follow.push(gf);
+    fillTrees(L,Math.round(P.x)-34,Math.round(P.x)+35);
   }else if(type==='road'){
-    g.add(B(mat.road,LANE_W,0.35,1,0,-0.225,0));
-    var ln=new T.Mesh(linePlane,lineMat);ln.rotation.x=-Math.PI/2;ln.position.y=-0.04;ln.scale.y=0.12;g.add(ln);
+    var rf=B(mat.road,LANE_W,0.35,1,0,-0.225,0);g.add(rf);L.follow.push(rf);
+    var ln=new T.Mesh(linePlane,lineMat);ln.rotation.x=-Math.PI/2;ln.position.y=-0.04;ln.scale.y=0.12;g.add(ln);L.follow.push(ln);
     L.speed=rnd(2.2,4.2)*(1+d*0.9);
-    var x0=-32;
-    while(x0<32){
+    var cx0=Math.round(P.x),x0=cx0-48;
+    while(x0<cx0+48){
       var len=Math.random()<0.25?2.4:1.3;
       var car=carMesh(len,carColors[rint(0,carColors.length-1)]);
       car.position.x=x0+len/2;car.scale.x=L.dir;
@@ -328,10 +352,10 @@ function makeLane(i){
       x0+=len+rnd(3.4,10-d*2.5);
     }
   }else if(type==='river'){
-    g.add(B(mat.water,LANE_W,0.3,1,0,-0.3,0));
+    var wf=B(mat.water,LANE_W,0.3,1,0,-0.3,0);g.add(wf);L.follow.push(wf);
     L.speed=rnd(1.1,2.2)*(1+d*0.7);
-    var x1=-32+rnd(0,2);
-    while(x1<32){
+    var x1=Math.round(P.x)-48+rnd(0,2);
+    while(x1<Math.round(P.x)+48){
       var ll=rint(2,4);
       var lg=new T.Group();
       lg.add(B(mat.log,ll,0.3,0.85,0,-0.05,0));lg.add(B(mat.logEnd,0.05,0.28,0.8,ll/2,-0.05,0));lg.add(B(mat.logEnd,0.05,0.28,0.8,-ll/2,-0.05,0));
@@ -340,16 +364,16 @@ function makeLane(i){
       x1+=ll+rnd(1.4,2.6+d*0.8);
     }
   }else{ // rail
-    g.add(B(mat.rail,LANE_W,0.3,1,0,-0.25,0));
-    g.add(B(mat.railMetal,LANE_W,0.08,0.08,0,-0.06,0.22));g.add(B(mat.railMetal,LANE_W,0.08,0.08,0,-0.06,-0.22));
+    var tf=[B(mat.rail,LANE_W,0.3,1,0,-0.25,0),B(mat.railMetal,LANE_W,0.08,0.08,0,-0.06,0.22),B(mat.railMetal,LANE_W,0.08,0.08,0,-0.06,-0.22)];
+    tf.forEach(function(m){g.add(m);L.follow.push(m)});
     L.lightMat=new T.MeshBasicMaterial({color:C(0x552222)});
     var post=new T.Group();post.add(B(mat.dark,0.12,1.3,0.12,0,0.65,0));post.add(B(L.lightMat,0.34,0.34,0.14,0,1.3,0));
-    post.position.set(-HALF-1.5,0,-0.35);g.add(post);
+    post.position.set(Math.round(P.x)-9,0,-0.35);g.add(post);L.post=post;
     L.state='idle';L.t=rnd(1,5);L.dirT=L.dir;
     var tr=new T.Group();
     tr.add(B(mat.dark,3,1,0.9,0,0.55,0));tr.add(B(carColors[0],2.4,0.7,0.95,-0.1,0.75,0));tr.add(B(mat.light,0.1,0.25,0.5,1.52,0.55,0));
     for(var k=1;k<=5;k++){tr.add(B(carColors[(k%3)+1],3.4,1.1,0.9,-k*3.7,0.6,0))}
-    tr.visible=false;g.add(tr);L.train={m:tr,x:0,half:10.9,len:22,on:false};
+    tr.visible=false;g.add(tr);L.train={m:tr,x:0,v:38,half:10.9,len:22,on:false};
   }
   lanes.set(i,L);return L;
 }
@@ -389,22 +413,27 @@ function tickObst(L,dt){for(var i=L.obst.length-1;i>=0;i--){L.obst[i].life-=dt;i
 function updateRiver(L,dt){
   var logs=L.logs,dir=L.dir,n=logs.length,i;
   tickObst(L,dt);
+  for(i=0;i<n;i++){var lw=logs[i];
+    if(lw.x-P.x>48){if(slotFree(L,logs,lw,lw.x-96))lw.x-=96}else if(lw.x-P.x<-48){if(slotFree(L,logs,lw,lw.x+96))lw.x+=96}}
   logs.sort(function(a,b){return a.x*dir-b.x*dir});
   for(i=n-1;i>=0;i--){
     var g=logs[i],ah=i<n-1?logs[i+1]:null,gap=Infinity,va=L.speed;
     if(ah){gap=(ah.x-g.x)*dir-(ah.len+g.len)/2;va=ah.v}
     var go=obstGap(L,g);if(go<gap){gap=go;va=0}
     var tv=L.speed;
-    if(gap<7&&va<L.speed-0.05)tv=Math.min(tv,Math.max(0,(gap-0.05)*3.2));
-    g.v+=Math.max(-dt*16,Math.min(dt*5,tv-g.v));if(g.v<0.04)g.v=0;
+    if(va<L.speed-0.05&&gap<14)tv=Math.min(tv,va+Math.sqrt(2*18*Math.max(0,gap-0.1)));
+    g.v+=Math.max(-dt*40,Math.min(dt*5,tv-g.v));if(g.v<0.04)g.v=0;
     g.x+=dir*g.v*dt;
-    if(g.x>32)g.x-=64;else if(g.x<-32)g.x+=64;
+    var gq=ah?(ah.x-g.x)*dir-(ah.len+g.len)/2:Infinity,gq2=obstGap(L,g);if(gq2<gq)gq=gq2;
+    if(gq<0.02){g.x+=dir*(gq-0.02);if(ah&&g.v>ah.v)g.v=Math.max(0,ah.v)}
     g.m.position.x=g.x;
   }
 }
 function updateRoad(L,dt){
   tickObst(L,dt);
   var cars=L.cars,dir=L.dir,n=cars.length,i;
+  for(i=0;i<n;i++){var cw=cars[i];if(cw.wreck)continue; // endless ring around the player: wrap BEFORE sorting, only into free slots
+    if(cw.x-P.x>48){if(slotFree(L,cars,cw,cw.x-96))cw.x-=96}else if(cw.x-P.x<-48){if(slotFree(L,cars,cw,cw.x+96))cw.x+=96}}
   cars.sort(function(a,b){return a.x*dir-b.x*dir});
   for(i=n-1;i>=0;i--){
     var c=cars[i],ah=i<n-1?cars[i+1]:null;
@@ -417,10 +446,9 @@ function updateRoad(L,dt){
     var tv=L.speed,gap=Infinity,va=L.speed,aheadCar=false;
     if(ah){gap=(ah.x-c.x)*dir-(ah.len+c.len)/2;va=ah.v;aheadCar=true}
     var go=obstGap(L,c);if(go<gap){gap=go;va=0;aheadCar=false} // a fallen tree stops traffic too
-    if(gap<7&&va<L.speed-0.05)tv=Math.min(tv,Math.max(0,(gap-0.45)*3.2));
-    else if(gap<0.45&&va<L.speed-0.05)tv=0;
+    if(va<L.speed-0.05&&gap<14)tv=Math.min(tv,va+Math.sqrt(2*18*Math.max(0,gap-0.35))); // brake so we stop 0.35 behind whatever is ahead
     var was=c.v;
-    c.v+=Math.max(-dt*16,Math.min(dt*5,tv-c.v));
+    c.v+=Math.max(-dt*40,Math.min(dt*5,tv-c.v));
     if(c.v<0.04)c.v=0;
     if(was>0.6&&c.v<=0.6&&!c.stopped){ // just came to a stop
       c.stopped=true;
@@ -428,11 +456,13 @@ function updateRoad(L,dt){
     }
     if(c.v>1.5)c.stopped=false;
     c.x+=dir*c.v*dt;
-    if(c.x>32)c.x-=64;else if(c.x<-32)c.x+=64;
+    var gp=ah?(ah.x-c.x)*dir-(ah.len+c.len)/2:Infinity,go2=obstGap(L,c);if(go2<gp)gp=go2;
+    if(gp<0.12){c.x+=dir*(gp-0.12);if(ah&&c.v>ah.v)c.v=Math.max(0,ah.v)} // hard safety: never overlap
     c.m.position.x=c.x;
   }
 }
 function updateLanes(dt){
+  followFloors();updateTrees();
   lanes.forEach(function(L){
     var i,o;
     if(L.type==='road'){
@@ -440,15 +470,22 @@ updateRoad(L,dt);
     }else if(L.type==='river'){
       updateRiver(L,dt);
     }else if(L.type==='rail'){
+      tickObst(L,dt);
       var tr=L.train;
       if(L.state==='idle'){L.t-=dt;if(L.t<=0){L.state='warn';L.t=1.5;}}
       else if(L.state==='warn'){
         L.t-=dt;var on=(Math.floor(L.t*8)%2)===0;L.lightMat.color.copy(C(on?0xff2a2a:0x552222)).multiplyScalar(on?4:1);
         
-        if(L.t<=0){L.state='go';tr.on=true;tr.m.visible=true;tr.x=-L.dirT*40;tr.m.scale.x=L.dirT;L.lightMat.color.copy(C(0x552222));}
+        if(L.t<=0){L.state='go';tr.on=true;tr.m.visible=true;tr.x=Math.round(P.x)-L.dirT*45;tr.m.scale.x=L.dirT;tr.v=38;L.lightMat.color.copy(C(0x552222));}
       }else{
-        tr.x+=L.dirT*38*dt;
-        if(Math.abs(tr.x)>52){L.state='idle';L.t=rnd(3,7);tr.on=false;tr.m.visible=false}
+        var tg=Infinity,fr=tr.x+L.dirT*1.5; // engine front
+        for(var oi=0;oi<L.obst.length;oi++){var ob=L.obst[oi],gg=L.dirT>0?ob.x0-fr:fr-ob.x1;if(gg>=-0.3&&gg<tg)tg=gg}
+        var vmax=tg<Infinity?Math.min(38,Math.sqrt(2*25*Math.max(0,tg-0.3))):38; // emergency brake for a tree on the track
+        tr.v+=Math.max(-dt*60,Math.min(dt*15,vmax-tr.v));if(tr.v<0.05)tr.v=0;
+        tr.x+=L.dirT*tr.v*dt;
+        fr=tr.x+L.dirT*1.5;
+        for(var oj=0;oj<L.obst.length;oj++){var ob2=L.obst[oj],g2=L.dirT>0?ob2.x0-fr:fr-ob2.x1;if(g2>=-0.3&&g2<0.1){tr.x+=L.dirT*(g2-0.1);tr.v=0}}
+        if(Math.abs(tr.x-P.x)>80){L.state='idle';L.t=rnd(3,7);tr.on=false;tr.m.visible=false}
       }
       if(tr.on)tr.m.position.x=tr.x;
     }
@@ -474,8 +511,8 @@ headG.add(B(mat.beak,0.14,0.08,0.14,0,0.8,-0.48));     // beak
 headG.add(B(mat.comb,0.06,0.1,0.06,0,0.68,-0.43));     // wattle
 headG.add(B(mat.black,0.06,0.06,0.04,0.18,0.86,-0.36));headG.add(B(mat.black,0.06,0.06,0.04,-0.18,0.86,-0.36));
 pm.add(bodyG);pm.add(headG);
-pm.add(B(mat.beak,0.07,0.18,0.07,0.12,0.09,0.02));pm.add(B(mat.beak,0.07,0.18,0.07,-0.12,0.09,0.02)); // legs
-pm.add(B(mat.beak,0.14,0.04,0.14,0.12,0.02,-0.03));pm.add(B(mat.beak,0.14,0.04,0.14,-0.12,0.02,-0.03)); // feet
+pm.add(B(mat.beak,0.07,0.18,0.07,-0.12,0.09,0.02));pm.add(B(mat.beak,0.14,0.04,0.14,-0.12,0.02,-0.03)); // left leg + foot
+var legR=new T.Group();legR.position.set(0.12,0.18,0.02);legR.add(B(mat.beak,0.07,0.18,0.07,0,-0.09,0));legR.add(B(mat.beak,0.14,0.04,0.14,0,-0.16,-0.05));pm.add(legR); // right leg + foot: the kicking leg, pivots at the hip
 var fist=B(mat.white,0.22,0.22,0.46,0.0,0.4,-0.62);fist.visible=false;pm.add(fist);
 var splat=new T.Group(); // flat chicken shown when run over (a real flattened chicken, not a squashed box)
 (function(){
@@ -506,6 +543,7 @@ function showOver(cause){
 }
 function reset(){
   lanes.forEach(function(L){scene.remove(L.g)});lanes.clear();genRow=-1;runT='grass';runLeft=0;lastType='';
+  P.x=0;cam.fx=0;cam.fz=0;
   ensureLanes(30);
   pm.rotation.z=0;pm.scale.set(1,1,1);pm.visible=true;splat.visible=false;P.jy=0;P.vy=0;P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
   pivot.rotation.y=0;pivot.visible=true;pivot.scale.set(1,1,1);pivot.position.set(0,0,0);
@@ -538,7 +576,7 @@ function hop(dir){
   }
   var tx=bx+dxm,tr=P.row-dzm;
   P.yaw=Math.atan2(-dxm,-dzm);
-  if(Math.abs(tx)>HALF||tr<P.maxRow-7||tr<0){P.bumpT=0.12;return}
+  if(tr<P.maxRow-7||tr<0){P.bumpT=0.12;return}
   ensureLanes(tr+30);
   var tl=lanes.get(tr);
   if(tl&&tl.type==='grass'&&tl.blocked.has(tx)){P.bumpT=0.12;blip(150,120,0.05,'square',0.03);return}
@@ -568,7 +606,7 @@ function checkHits(){
       for(var i=0;i<L.cars.length;i++){var c=L.cars[i];if(!c.wreck&&c.v>1&&P.jy<1.0&&Math.abs(c.x-P.x)<c.len/2+0.3){die('car');return}}
     }else if(L.type==='rail'&&L.train.on){
       var tr=L.train;var cx=tr.x-L.dirT*9.35; // train centre (engine at the front)
-      if(P.jy<1.3&&Math.abs(cx-P.x)<tr.half+0.3){die('train');return}
+      if(P.jy<1.3&&tr.v>1&&Math.abs(cx-P.x)<tr.half+0.3){die('train');return}
     }
   }
 }
@@ -584,7 +622,7 @@ function toggleSuper(byDeath){
     if(P.hop){P.hop=null;P.queued=null}
     P.ride=null;P.rz=P.row;P.y=0;banner('SUPER MODE! WASD RUN, SPACE JUMP, E PUNCH',3200);
   }else{
-    P.x=Math.round(P.x);P.row=Math.round(P.rz);P.swim=false;P.y=0;P.jy=0;P.vy=0;bodyG.rotation.x=0;bodyG.position.y=0.38;headG.position.set(0,0,0);wL.rotation.x=wR.rotation.x=0;wL.position.set(-0.29,0.02,0.02);wR.position.set(0.29,0.02,0.02);wL.scale.set(0.08,0.24,0.42);wR.scale.set(0.08,0.24,0.42);fist.visible=false;
+    legR.rotation.x=0;pm.position.z=0;P.x=Math.round(P.x);P.row=Math.round(P.rz);P.swim=false;P.y=0;P.jy=0;P.vy=0;bodyG.rotation.x=0;bodyG.position.y=0.38;headG.position.set(0,0,0);wL.rotation.x=wR.rotation.x=0;wL.position.set(-0.29,0.02,0.02);wR.position.set(0.29,0.02,0.02);wL.scale.set(0.08,0.24,0.42);wR.scale.set(0.08,0.24,0.42);fist.visible=false;
     var L=lanes.get(P.row);
     if(L&&L.type==='river'&&P.alive){var hit=null;for(var i=0;i<L.logs.length;i++){var g=L.logs[i];if(Math.abs(g.x-P.x)<g.len/2+0.1){hit=g;break}}if(hit){P.ride=hit;P.off=P.x-hit.x}else die('water')}
     banner(byDeath?'SUPER MODE LOST':'SUPER MODE OFF',1500);
@@ -622,16 +660,17 @@ function superMove(dt){
     var offs=[[0,0.8],[0,-0.8],[0.8,0],[-0.8,0],[0,1.6],[0,-1.6],[1.6,0],[-1.6,0]];
     for(var oi=0;oi<offs.length;oi++){if(!treeHit(P.x+offs[oi][0],-P.rz+offs[oi][1])){P.x+=offs[oi][0];P.rz-=offs[oi][1];break}}
   }
-  P.x=clamp(P.x,-HALF,HALF);P.rz=Math.max(P.rz,Math.max(0,P.maxRow-25));
+  P.rz=Math.max(P.rz,Math.max(0,P.maxRow-25));
   P.row=Math.round(P.rz);progress(P.row);
 }
 function facingAxis(){var fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);return Math.abs(fx)>Math.abs(fz)?[fx>0?1:-1,0]:[0,fz>0?1:-1]}
 function punch(){
   if(!SUPER||state!=='play'||!P.alive||P.punch>0)return;
-  P.punch=0.3;P.punchHit=false;fist.visible=true;
+  P.punch=0.3;P.punchHit=false;
 }
 function punchHit(){
   var ax=facingAxis(),seen=new Set(),dists=[0.8,1.5,2.1],offs=[0,-0.5,0.5];
+  burst(P.x+ax[0]*0.9,0.3,-P.rz+ax[1]*0.9,0xffffff,4,2.2,2);
   for(var d=0;d<dists.length;d++)for(var o=0;o<offs.length;o++){
     var px=P.x+ax[0]*dists[d]+(-ax[1])*offs[o],pz=-P.rz+ax[1]*dists[d]+ax[0]*offs[o];
     var r=Math.round(-pz),tx=Math.round(px),L=lanes.get(r);
@@ -639,7 +678,7 @@ function punchHit(){
   }
 }
 function knock(L,tx,ax){
-  var t=L.trees.get(tx);L.trees.delete(tx);L.blocked.delete(tx);
+  var t=L.trees.get(tx);L.trees.delete(tx);L.blocked.delete(tx);L.knocked.add(tx);
   burst(tx,1,-L.i,0x7a4a24,5,2.5,3);burst(tx,1.4,-L.i,0x2f9e44,6,2.5,3);
   falling.push({t:t,L:L,x:tx,ax:ax,age:0,landed:false});
 }
@@ -660,9 +699,12 @@ function treeLand(f){
   else{xr=[bx-0.5,bx+0.5];zr=[bz+Math.min(ax[1]*a0,ax[1]*a1),bz+Math.max(ax[1]*a0,ax[1]*a1)]}
   burst((xr[0]+xr[1])/2,0.3,(zr[0]+zr[1])/2,0x3dbb55,6,2.5,2);
   lanes.forEach(function(L){
-    if(L.type!=='road'&&L.type!=='river')return;var lz=-L.i;
+    if(L.type!=='road'&&L.type!=='river'&&L.type!=='rail')return;var lz=-L.i;
     if(lz+0.4<zr[0]||lz-0.4>zr[1])return;
     if(L.type==='road')for(var i=0;i<L.cars.length;i++){var c=L.cars[i];if(!c.wreck&&c.x+c.len/2>xr[0]&&c.x-c.len/2<xr[1])destroyCar(L,c)}
+    if(L.type==='rail'&&L.train.on){ // a moving train smashes the tree instead of stopping for it
+      var tcx=L.train.x-L.dirT*9.35;if(Math.abs(tcx-(xr[0]+xr[1])/2)<L.train.half+0.5){burst((xr[0]+xr[1])/2,0.5,lz,0x7a4a24,8,4,4);return}
+    }
     L.obst.push({x0:xr[0],x1:xr[1],life:FALLEN_LIFE}); // the trunk lies there: blocks traffic and logs for 12 minutes
   });
 }
@@ -734,7 +776,7 @@ function step(dt){
     if(SUPER){superMove(dt)}
     else if(P.hop){P.hop.t+=dt/0.13;var h=P.hop,e=ease(Math.min(1,h.t));P.x=h.fx+(h.tx-h.fx)*e;P.y=Math.sin(Math.PI*Math.min(1,h.t))*0.55;P.sx=1-0.15*Math.sin(Math.PI*Math.min(1,h.t));P.sy=1+0.2*Math.sin(Math.PI*Math.min(1,h.t));if(h.t>=1)land()}
     else{P.sx=P.sy=1}
-    if(!SUPER&&P.alive&&P.ride){P.x=P.ride.x+P.off;if(Math.abs(P.x)>HALF+1.6)die('water')}
+    if(!SUPER&&P.alive&&P.ride){P.x=P.ride.x+P.off}
     if(P.alive)checkHits();
     if(P.punch>0){P.punch-=dt;if(!P.punchHit&&P.punch<0.18){P.punchHit=true;punchHit()}if(P.punch<=0){fist.visible=false}}
   }
@@ -751,7 +793,13 @@ function step(dt){
       bodyG.rotation.x=-0.6*P.rk;bodyG.position.y=0.38+0.12*P.rk;headG.position.set(0,-0.07*P.rk,-0.05*P.rk);
       var fl=Math.sin(tm*20)*0.15*P.rk;
       wL.rotation.x=wR.rotation.x=1.2*P.rk+fl;wL.position.z=wR.position.z=0.02+0.26*P.rk;wL.position.y=wR.position.y=0.02+0.05*P.rk;
-      if(P.punch>0){var pu=1-Math.abs(P.punch/0.3*2-1);fist.position.z=-0.55-0.5*pu;bodyG.rotation.x=-0.3}
+      legR.rotation.x=0;pm.position.z=0;
+      if(P.punch>0){ // kick: wind-up (leg back, lean back), strike (leg snaps forward, lunge), recoil
+        var ku=1-P.punch/0.3,kk;
+        if(ku<0.25){kk=ku/0.25;legR.rotation.x=-0.9*kk;bodyG.rotation.x=0.25*kk;pm.position.z=0.05*kk;wL.rotation.x=wR.rotation.x=-0.5*kk}
+        else if(ku<0.55){kk=(ku-0.25)/0.3;var ke=1-(1-kk)*(1-kk);legR.rotation.x=-0.9+2.4*ke;bodyG.rotation.x=0.25-0.7*ke;pm.position.z=0.05-0.35*ke;wL.rotation.x=wR.rotation.x=-0.5+1.6*ke}
+        else{kk=(ku-0.55)/0.45;legR.rotation.x=1.5*(1-kk);bodyG.rotation.x=-0.45*(1-kk);pm.position.z=-0.3*(1-kk);wL.rotation.x=wR.rotation.x=1.1*(1-kk)}
+      }
       if(P.swim&&P.run&&Math.random()<dt*12)burst(P.x,0.05,z,0xbfe4ff,1,1.2,1.8);
       shadow.visible=!P.swim||P.jy>0.3;
     }
@@ -807,7 +855,7 @@ updateSky(0,true);
 
 /* ---------- boot ---------- */
 reset();showTitle();hud();
-if(qs.has('debug'))window.__cr={jump:jump,pm:pm,bodyG:bodyG,headG:headG,pivot:pivot,held:held,toggleSuper:toggleSuper,punch:punch,destroyCar:destroyCar,cam:cam,get SUPER(){return SUPER},P:P,lanes:lanes,hop:hop,die:die,step:step,reset:reset,start:startGame,get state(){return state},T:T,scene:scene};
+if(qs.has('debug'))window.__cr={treesOf:function(i){var L=lanes.get(i);return L?L.trees.size:-1},jump:jump,pm:pm,bodyG:bodyG,headG:headG,pivot:pivot,held:held,toggleSuper:toggleSuper,punch:punch,destroyCar:destroyCar,cam:cam,get SUPER(){return SUPER},P:P,lanes:lanes,hop:hop,die:die,step:step,reset:reset,start:startGame,get state(){return state},T:T,scene:scene};
 requestAnimationFrame(function(t){last=t;requestAnimationFrame(frame)});
 })();
 </script>
