@@ -20,3 +20,4 @@ A game for guyerez.org, exact title **"Crossy Road?"** (with the question mark).
 - Endless lanes generated ahead (`makeLane`, `ensureLanes`, `pruneLanes`): grass with trees, road with cars/trucks, river with logs (ride them, water = death), rail with a warning light then a train. Eagle chase: `chase` row creeps forward, staying at least 5 rows behind the furthest row; catch = eagle death. Score = furthest row, best in `localStorage cr-best`.
 - Rendering at low res scaled up pixelated (`fit`, `pp-pixsize` / `pp-pixel` / `pp-ratio` respected), dark/light/Halloween palettes. `?debug` exposes `window.__cr`.
 - Not done yet: leaderboard, cloud save, coins, characters, music.
+- No sound effects at all (Guy asked to remove them); `blip` is a stub. Mouse look while locked is direct 1:1 (no smoothing, 0.0025 rad per pixel).

@@ -112,7 +112,7 @@ var linePlane=new T.PlaneGeometry(44,1);
 /* ---------- audio (tiny synth, starts on first input) ---------- */
 var AC=null;
 function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
-function blip(f1,f2,d,type,vol){var a=AC;if(!a)return;try{var o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.setValueAtTime(f1,a.currentTime);o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+d);g.gain.setValueAtTime(vol||0.05,a.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+function blip(f1,f2,d,type,vol){return; /* all sound effects removed on purpose (Guy found them annoying) */var a=AC;if(!a)return;try{var o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.setValueAtTime(f1,a.currentTime);o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+d);g.gain.setValueAtTime(vol||0.05,a.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
 
 /* ---------- lanes ---------- */
 var LANE_W=44, HALF=8; // playable columns -8..8
@@ -328,7 +328,7 @@ var mx=0,my=0,mouseSeen=false,locked=false,lyaw=0.35,lpit=0.85;
 function wantLock(){if(locked||!window.matchMedia||!matchMedia('(pointer:fine)').matches&&!mouseSeen)return;try{var r=cv.requestPointerLock&&cv.requestPointerLock();if(r&&r.catch)r.catch(function(){})}catch(e){}}
 document.addEventListener('pointerlockchange',function(){locked=document.pointerLockElement===cv;if(locked){lyaw=cam.yaw;lpit=cam.pit}});
 document.addEventListener('pointerlockerror',function(){});
-document.addEventListener('mousemove',function(e){if(!locked)return;lyaw-=e.movementX*0.004;lpit=clamp(lpit+e.movementY*0.004,0.2,1.45)});
+document.addEventListener('mousemove',function(e){if(!locked)return;lyaw-=e.movementX*0.0025;lpit=clamp(lpit+e.movementY*0.0025,0.2,1.45)});
 stage.addEventListener('mousedown',wantLock);
 window.addEventListener('mousemove',function(e){if(document.pointerLockElement)return;mouseSeen=true;mx=(e.clientX/window.innerWidth-0.5)*2;my=(e.clientY/window.innerHeight-0.5)*2});
 var tS=null;
@@ -352,7 +352,7 @@ function updateCamera(dt){
   var k=1-Math.exp(-6*dt);cam.fx+=(tx-cam.fx)*k;cam.fz+=(tz-cam.fz)*k;
   var yawT=0.35+(mouseSeen?mx*1.1:0), pitT=0.85+(mouseSeen?-my*0.4:0);
   if(locked){yawT=lyaw;pitT=lpit}else{yawT=clamp(yawT,-1.1,1.5);pitT=clamp(pitT,0.45,1.3)}
-  var kk=1-Math.exp(-8*dt);cam.yaw+=(yawT-cam.yaw)*kk;cam.pit+=(pitT-cam.pit)*kk;
+  if(locked){cam.yaw=yawT;cam.pit=pitT}else{var kk=1-Math.exp(-8*dt);cam.yaw+=(yawT-cam.yaw)*kk;cam.pit+=(pitT-cam.pit)*kk}
   var cp=Math.cos(cam.pit);
   camera.position.set(cam.fx+Math.sin(cam.yaw)*cp*cam.d,Math.sin(cam.pit)*cam.d,cam.fz+Math.cos(cam.yaw)*cp*cam.d);
   camera.lookAt(cam.fx,0,cam.fz);
