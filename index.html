@@ -90,7 +90,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 var composer=null,godPass=null,gradePass=null,bloomPass=null;
 var scene=new T.Scene();
 scene.fog=new T.FogExp2(0xffffff,0.016);
-var camera=new T.PerspectiveCamera(45,1,0.1,120);
+var camera=new T.PerspectiveCamera(45,1,0.05,700);
 function fit(){
   var W=window.innerWidth,H=window.innerHeight,w=W,h=H,r=RATIOS[RATIO];
   if(r){w=Math.min(W,H*r);h=w/r}
@@ -763,8 +763,8 @@ stage.addEventListener('contextmenu',function(e){e.preventDefault()});
 stage.addEventListener('mousedown',function(e){if(e.button===2){rmb=true;lockMouse(true);e.preventDefault()}});
 window.addEventListener('mouseup',function(e){if(e.button===2){rmb=false;lockMouse(false)}});
 window.addEventListener('blur',function(){rmb=false;lockMouse(false)});
-window.addEventListener('mousemove',function(e){if(!rmb)return;cam.yaw-=e.movementX*CAM_SENS;cam.pit=clamp(cam.pit+e.movementY*CAM_SENS,0.08,1.48)});
-stage.addEventListener('wheel',function(e){cam.d=clamp(cam.d*Math.exp(e.deltaY*0.0012),4,30);e.preventDefault()},{passive:false});
+window.addEventListener('mousemove',function(e){if(!rmb)return;cam.yaw-=e.movementX*CAM_SENS;cam.pit=clamp(cam.pit+e.movementY*CAM_SENS,-1.56,1.56)});
+stage.addEventListener('wheel',function(e){cam.d=clamp(cam.d*Math.exp(e.deltaY*0.0012),0.4,150);e.preventDefault()},{passive:false});
 var tS=null;
 function pointerDown(x,y){tS={x:x,y:y}}
 function pointerUp(x,y){
