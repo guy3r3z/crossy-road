@@ -20,4 +20,4 @@ A game for guyerez.org, exact title **"Crossy Road?"** (with the question mark).
 - Endless lanes generated ahead (`makeLane`, `ensureLanes`, `pruneLanes`): grass with trees, road with cars/trucks, river with logs (ride them, water = death), rail with a warning light then a train. No eagle (Guy removed it); standing still is safe. Score = furthest row, best in `localStorage cr-best`.
 - Rendering at low res scaled up pixelated (`fit`, `pp-pixsize` / `pp-pixel` / `pp-ratio` respected), dark/light/Halloween palettes. `?debug` exposes `window.__cr`.
 - Not done yet: leaderboard, cloud save, coins, characters, music.
-- No sound effects at all (Guy asked to remove them); `blip` is a stub. Mouse look while locked is direct 1:1 (no smoothing, 0.0025 rad per pixel).
+- Sound: only tiny reactions to what the player does (hop, bump into a tree, landing on a log, death). Guy did NOT want sounds that play for no reason (train warning beeps and rumble were removed). Mouse look while locked is direct 1:1 (no smoothing, 0.0025 rad per pixel).

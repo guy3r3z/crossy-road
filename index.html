@@ -112,7 +112,7 @@ var linePlane=new T.PlaneGeometry(44,1);
 /* ---------- audio (tiny synth, starts on first input) ---------- */
 var AC=null;
 function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
-function blip(f1,f2,d,type,vol){return; /* all sound effects removed on purpose (Guy found them annoying) */var a=AC;if(!a)return;try{var o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.setValueAtTime(f1,a.currentTime);o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+d);g.gain.setValueAtTime(vol||0.05,a.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+function blip(f1,f2,d,type,vol){var a=AC;if(!a)return;try{var o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.setValueAtTime(f1,a.currentTime);o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+d);g.gain.setValueAtTime(vol||0.05,a.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
 
 /* ---------- lanes ---------- */
 var LANE_W=44, HALF=8; // playable columns -8..8
@@ -205,11 +205,11 @@ function updateLanes(dt){
       for(i=0;i<L.logs.length;i++){o=L.logs[i];o.x+=L.dir*L.speed*dt;if(o.x>24)o.x-=48;else if(o.x<-24)o.x+=48;o.m.position.x=o.x}
     }else if(L.type==='rail'){
       var tr=L.train;
-      if(L.state==='idle'){L.t-=dt;if(L.t<=0){L.state='warn';L.t=1.5;if(Math.abs(L.i-P.row)<9)blip(900,900,0.12,'square',0.04)}}
+      if(L.state==='idle'){L.t-=dt;if(L.t<=0){L.state='warn';L.t=1.5;}}
       else if(L.state==='warn'){
         L.t-=dt;var on=(Math.floor(L.t*8)%2)===0;L.lightMat.color.setHex(on?0xff2a2a:0x552222);
-        if(on&&!L.beeped&&Math.abs(L.i-P.row)<9){L.beeped=true;blip(1100,1100,0.06,'square',0.03)}if(!on)L.beeped=false;
-        if(L.t<=0){L.state='go';tr.on=true;tr.m.visible=true;tr.x=-L.dirT*34;tr.m.scale.x=L.dirT;L.lightMat.color.setHex(0x552222);if(Math.abs(L.i-P.row)<12)blip(160,90,0.6,'sawtooth',0.05)}
+        
+        if(L.t<=0){L.state='go';tr.on=true;tr.m.visible=true;tr.x=-L.dirT*34;tr.m.scale.x=L.dirT;L.lightMat.color.setHex(0x552222);}
       }else{
         tr.x+=L.dirT*38*dt;
         if(Math.abs(tr.x)>46){L.state='idle';L.t=rnd(3,7);tr.on=false;tr.m.visible=false}
