@@ -19,6 +19,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 canvas.smooth{image-rendering:auto}
 .hud{position:absolute;top:12px;font-size:clamp(10px,2.6vmin,18px);color:#fff;text-shadow:2px 2px 0 #000;pointer-events:none;line-height:1.6}
 #score{left:14px}#best{right:14px;text-align:right}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.32) 100%)}
 #warn{position:absolute;inset:0;border:0 solid rgba(232,69,60,.0);pointer-events:none;transition:border-color .15s}
 #warn.on{border:clamp(6px,1.6vmin,14px) solid rgba(232,69,60,.65)}
 #ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;background:rgba(0,0,0,.35)}
@@ -38,6 +39,7 @@ h1{font-size:clamp(16px,5vmin,30px);margin:0 0 16px;line-height:1.4;color:var(--
 <body>
 <div id="stageWrap"><div id="stage">
   <canvas id="cv"></canvas>
+  <div id="vig"></div>
   <div id="warn"></div>
   <div class="hud" id="score">0</div>
   <div class="hud" id="best">BEST 0</div>
@@ -71,11 +73,33 @@ var RATIOS={'16:9':16/9,'9:16':9/16,'6:5':6/5};
 
 /* ---------- renderer / stage ---------- */
 var cv=document.getElementById('cv'), stage=document.getElementById('stage');
-var renderer=new T.WebGLRenderer({canvas:cv,antialias:false});
-var SKY=HW?0x1b1030:DARK?0x182440:0x8fd3ff;
-renderer.setClearColor(SKY);
+var renderer=new T.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
+/* Realistic lighting: linear colour workflow (sRGB output, colours converted with C()), ACES filmic tone mapping,
+   soft PCF shadows from a sun that follows the chicken, image-based ambient light + reflections from a generated sky. */
+renderer.outputEncoding=T.sRGBEncoding;
+renderer.toneMapping=T.ACESFilmicToneMapping;
+renderer.toneMappingExposure=HW?1.0:DARK?1.1:1.05;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+function C(h){return new T.Color(h).convertSRGBToLinear()}
+var PAL=HW?{top:0x0d0620,hor:0x4a2468,gnd:0x2b1a40,sun:0xffa860,sunI:1.5,fill:0x6a3aa0,env:0.45,hemi:0.3}
+        :DARK?{top:0x050a1e,hor:0x24336a,gnd:0x1a2438,sun:0x9db4ff,sunI:1.35,fill:0x3a4a8a,env:0.4,hemi:0.3}
+        :{top:0x3f86e0,hor:0xd4e6f6,gnd:0x6b7a4a,sun:0xffecd2,sunI:2.6,fill:0x9ec4ff,env:0.5,hemi:0.3};
+var SUNOFF=new T.Vector3(-8,13,7);
 var scene=new T.Scene();
-scene.fog=new T.Fog(SKY,18,38);
+scene.fog=new T.Fog(C(PAL.hor),22,46);
+(function(){ // sky gradient background (screen space) + environment map for ambient light and reflections
+  var cc=document.createElement('canvas');cc.width=2;cc.height=256;var x=cc.getContext('2d'),g=x.createLinearGradient(0,0,0,256);
+  g.addColorStop(0,'#'+('000000'+PAL.top.toString(16)).slice(-6));g.addColorStop(0.55,'#'+('000000'+PAL.hor.toString(16)).slice(-6));g.addColorStop(1,'#'+('000000'+PAL.hor.toString(16)).slice(-6));
+  x.fillStyle=g;x.fillRect(0,0,2,256);var bt=new T.CanvasTexture(cc);bt.encoding=T.sRGBEncoding;scene.background=bt;
+  var ec=document.createElement('canvas');ec.width=256;ec.height=128;var e=ec.getContext('2d');
+  var eg=e.createLinearGradient(0,0,0,128);eg.addColorStop(0,'#'+('000000'+PAL.top.toString(16)).slice(-6));eg.addColorStop(0.5,'#'+('000000'+PAL.hor.toString(16)).slice(-6));eg.addColorStop(0.5,'#'+('000000'+PAL.gnd.toString(16)).slice(-6));eg.addColorStop(1,'#'+('000000'+PAL.gnd.toString(16)).slice(-6));
+  e.fillStyle=eg;e.fillRect(0,0,256,128);
+  var d=SUNOFF.clone().normalize(),u=Math.atan2(d.z,d.x)/(2*Math.PI)+0.5,v=Math.asin(d.y)/Math.PI+0.5;
+  var sg=e.createRadialGradient(u*256,(1-v)*128,0,u*256,(1-v)*128,26);sg.addColorStop(0,'rgba(255,250,235,1)');sg.addColorStop(0.35,'rgba(255,240,210,.5)');sg.addColorStop(1,'rgba(255,240,210,0)');
+  e.fillStyle=sg;e.fillRect(0,0,256,128);
+  var et=new T.CanvasTexture(ec);et.mapping=T.EquirectangularReflectionMapping;et.encoding=T.sRGBEncoding;
+  try{var pg=new T.PMREMGenerator(renderer);scene.environment=pg.fromEquirectangular(et).texture;pg.dispose()}catch(err){}
+})();
 var camera=new T.PerspectiveCamera(45,1,0.1,120);
 function fit(){
   var W=window.innerWidth,H=window.innerHeight,w=W,h=H,r=RATIOS[RATIO];
@@ -91,26 +115,31 @@ function fit(){
 window.addEventListener('resize',fit);fit();
 
 /* ---------- lights ---------- */
-scene.add(new T.HemisphereLight(HW?0xb59cff:DARK?0x8fa4d8:0xffffff,HW?0x2b1a40:DARK?0x2a3a2a:0x88a070,HW?0.75:DARK?0.65:0.85));
-var sun=new T.DirectionalLight(HW?0xffb070:DARK?0xaabbee:0xffffff,0.7);
-sun.position.set(6,12,4);scene.add(sun);scene.add(sun.target);
+scene.add(new T.HemisphereLight(C(PAL.top),C(PAL.gnd),PAL.hemi));
+var sun=new T.DirectionalLight(C(PAL.sun),PAL.sunI);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+(function(c){c.left=-18;c.right=18;c.top=18;c.bottom=-18;c.near=1;c.far=60})(sun.shadow.camera);
+sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.03;
+sun.position.copy(SUNOFF);scene.add(sun);scene.add(sun.target);
+var fill=new T.DirectionalLight(C(PAL.fill),0.3);fill.position.set(9,3,-7);scene.add(fill); // cool bounce from the shadow side
 
 /* ---------- materials / geometry ---------- */
-function M(c){return new T.MeshLambertMaterial({color:c,flatShading:true})}
+function M(c,r,mt){return new T.MeshStandardMaterial({color:C(c),roughness:r==null?0.9:r,metalness:mt||0,flatShading:true,envMapIntensity:PAL.env})}
 var mat={
   grassA:M(HW?0x2c1a3a:DARK?0x2c5a34:0x6fbf4a), grassB:M(HW?0x35204a:DARK?0x33663b:0x62b043),
-  road:M(DARK?0x3a3a44:0x555560), rail:M(0x6b5a4a), water:M(DARK?0x1d4f9a:0x3d9bff), railMetal:M(0xb8b8c0),
+  road:M(DARK?0x3a3a44:0x555560), rail:M(0x6b5a4a), water:M(DARK?0x1d4f9a:0x2f86e8,0.08,0.05), railMetal:M(0xb8b8c0,0.35,0.8),
   trunk:M(0x7a4a24), leaf:M(HW?0xff8a1f:DARK?0x1f7a3a:0x2f9e44), leaf2:M(HW?0xc2610f:DARK?0x2a8c47:0x3dbb55),
   log:M(0x8a5a2b), logEnd:M(0xb98550), white:M(0xffffff), beak:M(0xffa500), comb:M(0xe8302c), black:M(0x181820),
-  glass:M(0x9fd8ff), light:M(0xffe9a0), dark:M(0x30303a), rock:M(0x8a8a94), wreck:M(0x1c1c20), orange:M(0xff8a1a), blue:M(0x2a4fd8), silver:M(0xd0d4dc), yellow:M(0xffd21f)
+  glass:M(0x9fd8ff,0.05,0.25), light:new T.MeshBasicMaterial({color:C(0xfff1b0)}), dark:M(0x30303a), rock:M(0x8a8a94), wreck:M(0x1c1c20), orange:M(0xff8a1a), blue:M(0x2a4fd8), silver:M(0xd0d4dc), yellow:M(0xffd21f)
 };
-var carColors=[0xe8453c,0x3b82f6,0xfacc15,0xa855f7,0xf97316,0x22c55e,0xf4f4f4].map(M);
+var ground=new T.Mesh(new T.PlaneGeometry(400,400),M(HW?0x241632:DARK?0x244a2c:0x4f9a3a));ground.rotation.x=-Math.PI/2;ground.position.y=-0.42;ground.receiveShadow=true;scene.add(ground); // endless meadow behind and beside the lanes
+var carColors=[0xe8453c,0x3b82f6,0xfacc15,0xa855f7,0xf97316,0x22c55e,0xf4f4f4].map(function(c){return M(c,0.3,0.2)});
 var box=new T.BoxGeometry(1,1,1);
-function mesh(g,m,sx,sy,sz,px,py,pz){var o=new T.Mesh(g,m);o.scale.set(sx,sy,sz);o.position.set(px||0,py||0,pz||0);return o}
+function mesh(g,m,sx,sy,sz,px,py,pz){var o=new T.Mesh(g,m);o.castShadow=sx<30;o.receiveShadow=true;o.scale.set(sx,sy,sz);o.position.set(px||0,py||0,pz||0);return o}
 function B(m,sx,sy,sz,px,py,pz){return mesh(box,m,sx,sy,sz,px,py,pz)}
 
 // dashed road line texture
-var lineTex=(function(){var c=document.createElement('canvas');c.width=16;c.height=4;var x=c.getContext('2d');x.clearRect(0,0,16,4);x.fillStyle='#e8e8e8';x.fillRect(0,1,8,2);var t=new T.CanvasTexture(c);t.magFilter=T.NearestFilter;t.minFilter=T.NearestFilter;t.wrapS=T.RepeatWrapping;t.repeat.set(16,1);return t})();
+var lineTex=(function(){var c=document.createElement('canvas');c.width=16;c.height=4;var x=c.getContext('2d');x.clearRect(0,0,16,4);x.fillStyle='#e8e8e8';x.fillRect(0,1,8,2);var t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.magFilter=T.NearestFilter;t.minFilter=T.NearestFilter;t.wrapS=T.RepeatWrapping;t.repeat.set(16,1);return t})();
 var lineMat=new T.MeshBasicMaterial({map:lineTex,transparent:true});
 var linePlane=new T.PlaneGeometry(64,1);
 
@@ -188,7 +217,7 @@ function makeLane(i){
   }else{ // rail
     g.add(B(mat.rail,LANE_W,0.3,1,0,-0.25,0));
     g.add(B(mat.railMetal,LANE_W,0.08,0.08,0,-0.06,0.22));g.add(B(mat.railMetal,LANE_W,0.08,0.08,0,-0.06,-0.22));
-    L.lightMat=new T.MeshBasicMaterial({color:0x552222});
+    L.lightMat=new T.MeshBasicMaterial({color:C(0x552222)});
     var post=new T.Group();post.add(B(mat.dark,0.12,1.3,0.12,0,0.65,0));post.add(B(L.lightMat,0.34,0.34,0.14,0,1.3,0));
     post.position.set(-HALF-1.5,0,-0.35);g.add(post);
     L.state='idle';L.t=rnd(1,5);L.dirT=L.dir;
@@ -204,7 +233,7 @@ function pruneLanes(below){lanes.forEach(function(L,i){if(i<below){scene.remove(
 
 /* ---------- particles ---------- */
 var parts=[],pgeo=box,pmats={};
-function pmat(c){return pmats[c]||(pmats[c]=new T.MeshBasicMaterial({color:c}))}
+function pmat(c){return pmats[c]||(pmats[c]=new T.MeshBasicMaterial({color:C(c)}))}
 function burst(x,y,z,color,n,sp,up){
   for(var i=0;i<n&&parts.length<160;i++){
     var m=new T.Mesh(pgeo,pmat(color)),sz=rnd(0.1,0.28);m.scale.setScalar(sz);m.position.set(x,y,z);scene.add(m);
@@ -289,9 +318,9 @@ updateRoad(L,dt);
       var tr=L.train;
       if(L.state==='idle'){L.t-=dt;if(L.t<=0){L.state='warn';L.t=1.5;}}
       else if(L.state==='warn'){
-        L.t-=dt;var on=(Math.floor(L.t*8)%2)===0;L.lightMat.color.setHex(on?0xff2a2a:0x552222);
+        L.t-=dt;var on=(Math.floor(L.t*8)%2)===0;L.lightMat.color.copy(C(on?0xff2a2a:0x552222));
         
-        if(L.t<=0){L.state='go';tr.on=true;tr.m.visible=true;tr.x=-L.dirT*40;tr.m.scale.x=L.dirT;L.lightMat.color.setHex(0x552222);}
+        if(L.t<=0){L.state='go';tr.on=true;tr.m.visible=true;tr.x=-L.dirT*40;tr.m.scale.x=L.dirT;L.lightMat.color.copy(C(0x552222));}
       }else{
         tr.x+=L.dirT*38*dt;
         if(Math.abs(tr.x)>52){L.state='idle';L.t=rnd(3,7);tr.on=false;tr.m.visible=false}
@@ -334,7 +363,7 @@ var splat=new T.Group(); // flat chicken shown when run over (a real flattened c
 })();
 var glow=new T.PointLight(0xffe9a0,0,11);glow.position.set(0,1.1,0);
 var pivot=new T.Group();pivot.add(pm);pivot.add(splat);pivot.add(glow);scene.add(pivot);
-var shadow=new T.Mesh(new T.CircleGeometry(0.4,8),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.28}));
+var shadow=new T.Mesh(new T.CircleGeometry(0.4,8),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0}));
 shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
 /* ---------- state ---------- */
@@ -424,7 +453,7 @@ var FALLEN_LIFE=720; // seconds a fallen tree stays (12 minutes)
 var held={f:false,b:false,l:false,r:false}, falling=[];
 function banner(t,ms){var b=document.getElementById('banner');b.textContent=t;b.className='hud on';setTimeout(function(){b.className='hud'},ms||2500)}
 function toggleSuper(byDeath){
-  SUPER=!SUPER;glow.intensity=SUPER?1.8:0;cMat.emissive.setHex(SUPER?0x3a3418:0x000000);document.getElementById('superTag').style.display=SUPER?'block':'none';
+  SUPER=!SUPER;glow.intensity=SUPER?1.8:0;cMat.emissive.copy(C(SUPER?0x3a3418:0x000000));document.getElementById('superTag').style.display=SUPER?'block':'none';
   held.f=held.b=held.l=held.r=false;
   if(SUPER){
     if(P.hop){P.hop=null;P.queued=null}
@@ -561,7 +590,7 @@ function updateCamera(dt){
   var cp=Math.cos(cam.pit);
   camera.position.set(cam.fx+Math.sin(cam.yaw)*cp*cam.d,Math.sin(cam.pit)*cam.d,cam.fz+Math.cos(cam.yaw)*cp*cam.d);
   camera.lookAt(cam.fx,0.4,cam.fz);
-  sun.position.set(cam.fx+6,12,cam.fz+4);sun.target.position.set(cam.fx,0,cam.fz);
+  var q=1/64,sx=Math.round(cam.fx/q)*q,sz=Math.round(cam.fz/q)*q;sun.position.set(sx+SUNOFF.x,SUNOFF.y,sz+SUNOFF.z);sun.target.position.set(sx,0,sz);sun.target.updateMatrixWorld();
 }
 function ease(t){return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
 
