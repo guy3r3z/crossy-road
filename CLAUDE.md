@@ -14,3 +14,9 @@ A game for guyerez.org, exact title **"Crossy Road?"** (with the question mark).
 - Halloween theme automatically Oct 20-31 (local date); `?halloween=1|0` forces.
 - Site login `fetch('/api/auth',{credentials:'same-origin'})` works only on the deployed site; fail quietly. Leaderboards `POST /api/scores` and cloud saves `/api/save` need the site chat to add a board / game id first. Ask Guy before using any of these.
 - When live, message the site/menu chat to add the menu tile (needs a pixel icon) and the `/crossyroad` rewrite.
+
+## Design (decided by Guy, first version)
+- **3D voxel Crossy Road clone** with three.js r128 (cdnjs). WASD / arrows hop (world axes: W = forward, away from the camera); the mouse position orbits the camera (yaw/pitch around the chicken); touch: tap = forward, swipe = turn/back, camera fixed. Space = forward / retry. Twist (the "?") not decided yet.
+- Endless lanes generated ahead (`makeLane`, `ensureLanes`, `pruneLanes`): grass with trees, road with cars/trucks, river with logs (ride them, water = death), rail with a warning light then a train. Eagle chase: `chase` row creeps forward, staying at least 5 rows behind the furthest row; catch = eagle death. Score = furthest row, best in `localStorage cr-best`.
+- Rendering at low res scaled up pixelated (`fit`, `pp-pixsize` / `pp-pixel` / `pp-ratio` respected), dark/light/Halloween palettes. `?debug` exposes `window.__cr`.
+- Not done yet: leaderboard, cloud save, coins, characters, music.
