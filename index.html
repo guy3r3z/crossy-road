@@ -241,7 +241,7 @@ var state='title', score=0, best=parseInt(ls('cr-best'),10)||0, chase=-6, starte
 var elScore=document.getElementById('score'),elBest=document.getElementById('best'),ov=document.getElementById('ov'),ovbox=document.getElementById('ovbox'),warn=document.getElementById('warn');
 function hud(){elScore.textContent=score;elBest.textContent='BEST '+best}
 function showTitle(){
-  ovbox.innerHTML='<h1>CROSSY ROAD?</h1><p>'+(IS_TOUCH?'TAP TO HOP FORWARD<br>SWIPE TO TURN AND GO BACK':'W A S D OR ARROWS TO HOP<br>MOVE THE MOUSE TO LOOK AROUND')+'</p><p>CARS, TRAINS, RIVERS<br>AND A HUNGRY EAGLE</p><p class="big blink">'+(IS_TOUCH?'TAP TO START':'PRESS ANY KEY')+'</p>';
+  ovbox.innerHTML='<h1>CROSSY ROAD?</h1><p>'+(IS_TOUCH?'TAP TO HOP FORWARD<br>SWIPE TO TURN AND GO BACK':'W A S D OR ARROWS TO HOP<br>CLICK TO LOCK THE MOUSE AND LOOK<br>ESC RELEASES IT')+'</p><p>CARS, TRAINS, RIVERS<br>AND A HUNGRY EAGLE</p><p class="big blink">'+(IS_TOUCH?'TAP TO START':'PRESS ANY KEY')+'</p>';
   ov.className='';
 }
 function showOver(cause){
@@ -276,8 +276,14 @@ function hop(dir){
   if(state!=='play'||!P.alive)return;
   audio();
   if(P.hop){P.queued=dir;return}
-  var d=DIRS[dir],bx=Math.round(P.x),tx=bx+d[0],tr=P.row+d[1];
-  P.yaw=d[2];
+  var d=DIRS[dir],bx=Math.round(P.x),dxm=d[0],dzm=-d[1];
+  if(locked){ // camera-relative: snap the view to the nearest quarter turn
+    var k=Math.round(cam.yaw/(Math.PI/2)),sn=Math.round(Math.sin(k*Math.PI/2)),cs=Math.round(Math.cos(k*Math.PI/2));
+    var fx=-sn,fz=-cs,rx=cs,rz=-sn,a=d[1],b=d[0]; // a = forward amount, b = right amount
+    dxm=fx*a+rx*b;dzm=fz*a+rz*b;
+  }
+  var tx=bx+dxm,tr=P.row-dzm;
+  P.yaw=Math.atan2(-dxm,-dzm);
   if(Math.abs(tx)>HALF||tr<P.maxRow-7||tr<0){P.bumpT=0.12;return}
   ensureLanes(tr+30);
   var tl=lanes.get(tr);
@@ -314,12 +320,17 @@ var KEYS={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',Key
 window.addEventListener('keydown',function(e){
   if(e.repeat)return;
   var d=KEYS[e.code];
-  if(state==='title'){if(e.code==='Tab'||e.code==='F5'||e.ctrlKey||e.metaKey)return;startGame();if(d)hop(d);e.preventDefault();return}
+  if(state==='title'){wantLock();if(e.code==='Tab'||e.code==='F5'||e.ctrlKey||e.metaKey)return;startGame();if(d)hop(d);e.preventDefault();return}
   if(state==='dead'){if(deadT>0.5&&(e.code==='Space'||e.code==='Enter'||d)){reset();startGame()}e.preventDefault();return}
   if(d){hop(d);e.preventDefault()}
 });
-var mx=0,my=0,mouseSeen=false;
-window.addEventListener('mousemove',function(e){mouseSeen=true;mx=(e.clientX/window.innerWidth-0.5)*2;my=(e.clientY/window.innerHeight-0.5)*2});
+var mx=0,my=0,mouseSeen=false,locked=false,lyaw=0.35,lpit=0.85;
+function wantLock(){if(locked||!window.matchMedia||!matchMedia('(pointer:fine)').matches&&!mouseSeen)return;try{var r=cv.requestPointerLock&&cv.requestPointerLock();if(r&&r.catch)r.catch(function(){})}catch(e){}}
+document.addEventListener('pointerlockchange',function(){locked=document.pointerLockElement===cv;if(locked){lyaw=cam.yaw;lpit=cam.pit}});
+document.addEventListener('pointerlockerror',function(){});
+document.addEventListener('mousemove',function(e){if(!locked)return;lyaw-=e.movementX*0.004;lpit=clamp(lpit+e.movementY*0.004,0.2,1.45)});
+stage.addEventListener('mousedown',wantLock);
+window.addEventListener('mousemove',function(e){if(document.pointerLockElement)return;mouseSeen=true;mx=(e.clientX/window.innerWidth-0.5)*2;my=(e.clientY/window.innerHeight-0.5)*2});
 var tS=null;
 function pointerDown(x,y){tS={x:x,y:y}}
 function pointerUp(x,y){
@@ -340,7 +351,7 @@ function updateCamera(dt){
   if(state==='dead'&&P.dead&&P.dead.kind==='eagle'){tz=cam.fz;tx=cam.fx}
   var k=1-Math.exp(-6*dt);cam.fx+=(tx-cam.fx)*k;cam.fz+=(tz-cam.fz)*k;
   var yawT=0.35+(mouseSeen?mx*1.1:0), pitT=0.85+(mouseSeen?-my*0.4:0);
-  yawT=clamp(yawT,-1.1,1.5);pitT=clamp(pitT,0.45,1.3);
+  if(locked){yawT=lyaw;pitT=lpit}else{yawT=clamp(yawT,-1.1,1.5);pitT=clamp(pitT,0.45,1.3)}
   var kk=1-Math.exp(-8*dt);cam.yaw+=(yawT-cam.yaw)*kk;cam.pit+=(pitT-cam.pit)*kk;
   var cp=Math.cos(cam.pit);
   camera.position.set(cam.fx+Math.sin(cam.yaw)*cp*cam.d,Math.sin(cam.pit)*cam.d,cam.fz+Math.cos(cam.yaw)*cp*cam.d);
