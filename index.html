@@ -277,7 +277,7 @@ updateRoad(L,dt);
 
 /* ---------- player ---------- */
 var SUPER=false,SUPER_SPEED=9.5;
-var P={rz:0,run:0,rk:0,swim:false,punch:0,punchHit:false,x:0,row:0,y:0,hop:null,ride:null,off:0,alive:true,maxRow:0,queued:null,dead:null,yaw:0,bumpT:0,sx:1,sy:1};
+var P={jy:0,vy:0,rz:0,run:0,rk:0,swim:false,punch:0,punchHit:false,x:0,row:0,y:0,hop:null,ride:null,off:0,alive:true,maxRow:0,queued:null,dead:null,yaw:0,bumpT:0,sx:1,sy:1};
 var cMat=M(0xffffff); // chicken body material (glows in SUPER mode)
 var pm=new T.Group(),bodyG=new T.Group(),headG=new T.Group();
 bodyG.position.y=0.38; // pivot at the body centre so only the body leans, the head stays upright
@@ -327,7 +327,7 @@ function showOver(cause){
 function reset(){
   lanes.forEach(function(L){scene.remove(L.g)});lanes.clear();genRow=-1;runT='grass';runLeft=0;lastType='';
   ensureLanes(30);
-  pm.rotation.z=0;pm.scale.set(1,1,1);pm.visible=true;splat.visible=false;P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
+  pm.rotation.z=0;pm.scale.set(1,1,1);pm.visible=true;splat.visible=false;P.jy=0;P.vy=0;P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
   pivot.rotation.y=0;pivot.visible=true;pivot.scale.set(1,1,1);pivot.position.set(0,0,0);
   score=0;chase=-6;started=false;deadT=0;warn.className='';hud();
 }
@@ -385,10 +385,10 @@ function checkHits(){
     if(SUPER&&Math.abs(rzc-rows[r])>=0.7)continue;
     var L=lanes.get(rows[r]);if(!L)continue;
     if(L.type==='road'){
-      for(var i=0;i<L.cars.length;i++){var c=L.cars[i];if(!c.wreck&&c.v>1&&Math.abs(c.x-P.x)<c.len/2+0.3){die('car');return}}
+      for(var i=0;i<L.cars.length;i++){var c=L.cars[i];if(!c.wreck&&c.v>1&&P.jy<1.0&&Math.abs(c.x-P.x)<c.len/2+0.3){die('car');return}}
     }else if(L.type==='rail'&&L.train.on){
       var tr=L.train;var cx=tr.x-L.dirT*9.35; // train centre (engine at the front)
-      if(Math.abs(cx-P.x)<tr.half+0.3){die('train');return}
+      if(P.jy<1.3&&Math.abs(cx-P.x)<tr.half+0.3){die('train');return}
     }
   }
 }
@@ -401,26 +401,32 @@ function toggleSuper(byDeath){
   held.f=held.b=held.l=held.r=false;
   if(SUPER){
     if(P.hop){P.hop=null;P.queued=null}
-    P.ride=null;P.rz=P.row;P.y=0;banner('SUPER MODE! HOLD WASD TO RUN, E TO PUNCH',3200);
+    P.ride=null;P.rz=P.row;P.y=0;banner('SUPER MODE! WASD RUN, SPACE JUMP, E PUNCH',3200);
   }else{
-    P.x=Math.round(P.x);P.row=Math.round(P.rz);P.swim=false;P.y=0;bodyG.rotation.x=0;bodyG.position.y=0.38;headG.position.set(0,0,0);wL.rotation.x=wR.rotation.x=0;wL.position.set(-0.29,0.02,0.02);wR.position.set(0.29,0.02,0.02);wL.scale.set(0.08,0.24,0.42);wR.scale.set(0.08,0.24,0.42);fist.visible=false;
+    P.x=Math.round(P.x);P.row=Math.round(P.rz);P.swim=false;P.y=0;P.jy=0;P.vy=0;bodyG.rotation.x=0;bodyG.position.y=0.38;headG.position.set(0,0,0);wL.rotation.x=wR.rotation.x=0;wL.position.set(-0.29,0.02,0.02);wR.position.set(0.29,0.02,0.02);wL.scale.set(0.08,0.24,0.42);wR.scale.set(0.08,0.24,0.42);fist.visible=false;
     var L=lanes.get(P.row);
     if(L&&L.type==='river'&&P.alive){var hit=null;for(var i=0;i<L.logs.length;i++){var g=L.logs[i];if(Math.abs(g.x-P.x)<g.len/2+0.1){hit=g;break}}if(hit){P.ride=hit;P.off=P.x-hit.x}else die('water')}
     banner(byDeath?'SUPER MODE LOST':'SUPER MODE OFF',1500);
   }
 }
 function treeHit(x,wz){
+  if(P.jy>1.2)return false; // high enough to clear the trees
   var rf=-wz,r0=Math.round(rf-0.8),r1=Math.round(rf+0.8),x0=Math.round(x-0.8),x1=Math.round(x+0.8);
   for(var r=r0;r<=r1;r++){var L=lanes.get(r);if(!L||L.type!=='grass')continue;
     for(var tx=x0;tx<=x1;tx++)if(L.blocked.has(tx)&&Math.abs(x-tx)<0.75&&Math.abs(rf-r)<0.75)return true}
   return false;
 }
+function jump(){
+  if(!SUPER||state!=='play'||!P.alive||P.jy>0.01)return;
+  P.vy=11.5;P.jy=0.02;blip(300,720,0.14,'square',0.035);
+}
 function superMove(dt){
+  if(P.jy>0){P.vy-=27.5*dt;P.jy+=P.vy*dt;if(P.jy<=0){P.jy=0;P.vy=0}}
   var a=(held.f?1:0)-(held.b?1:0),b=(held.r?1:0)-(held.l?1:0);
   var by=cam.yaw,q=Math.round(by/(Math.PI/2))*(Math.PI/2);if(Math.abs(by-q)<0.45)by=q; // forgiving: lock to the lane axes
   var mx=-Math.sin(by)*a+Math.cos(by)*b,mz=-Math.cos(by)*a-Math.sin(by)*b,m=Math.hypot(mx,mz);
   var L=lanes.get(Math.round(P.rz)),onLog=null;P.swim=false;
-  if(L&&L.type==='river'){
+  if(L&&L.type==='river'&&P.jy<0.3){
     for(var i=0;i<L.logs.length;i++){var g=L.logs[i];if(Math.abs(g.x-P.x)<g.len/2+0.1){onLog=g;break}}
     if(onLog)P.x+=L.dir*L.speed*dt;else P.swim=true;
   }
@@ -430,6 +436,10 @@ function superMove(dt){
     if(!treeHit(nx,-P.rz))P.x=nx;
     if(!treeHit(P.x,nz))P.rz=-nz;
     P.yaw=Math.atan2(-mx,-mz);P.run=1;started=true;
+  }
+  if(P.jy<=1.2&&treeHit(P.x,-P.rz)){ // came down inside a tree: step out to the nearest free spot
+    var offs=[[0,0.8],[0,-0.8],[0.8,0],[-0.8,0],[0,1.6],[0,-1.6],[1.6,0],[-1.6,0]];
+    for(var oi=0;oi<offs.length;oi++){if(!treeHit(P.x+offs[oi][0],-P.rz+offs[oi][1])){P.x+=offs[oi][0];P.rz-=offs[oi][1];break}}
   }
   P.x=clamp(P.x,-HALF,HALF);P.rz=Math.max(P.rz,Math.max(0,P.maxRow-25));
   P.row=Math.round(P.rz);progress(P.row);
@@ -477,7 +487,7 @@ function treeLand(f){
 /* ---------- input ---------- */
 var KEYS={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',Space:'f'};
 var seq='',seqT=0;
-window.addEventListener('keyup',function(e){var d=KEYS[e.code];if(d)held[d]=false});
+window.addEventListener('keyup',function(e){var d=KEYS[e.code];if(d&&e.code!=='Space')held[d]=false});
 window.addEventListener('blur',function(){held.f=held.b=held.l=held.r=false});
 document.addEventListener('visibilitychange',function(){held.f=held.b=held.l=held.r=false});
 window.addEventListener('keydown',function(e){
@@ -485,7 +495,7 @@ window.addEventListener('keydown',function(e){
   var d=KEYS[e.code],nw=performance.now();
   if(nw-seqT>1500)seq='';seqT=nw;seq=(seq+e.code.replace('Key','')).slice(-5);
   if(seq==='SUPER'){seq='';toggleSuper();e.preventDefault();return}
-  if(SUPER&&state==='play'){if(e.code==='KeyE'){punch();e.preventDefault();return}if(d){held[d]=true;e.preventDefault();return}}
+  if(SUPER&&state==='play'){if(e.code==='KeyE'){punch();e.preventDefault();return}if(e.code==='Space'){jump();e.preventDefault();return}if(d){held[d]=true;e.preventDefault();return}}
   if(state==='title'){if(e.code==='Tab'||e.code==='F5'||e.ctrlKey||e.metaKey)return;startGame();if(d){if(SUPER)held[d]=true;else hop(d)}e.preventDefault();return}
   if(state==='dead'){if(deadT>0.5&&(e.code==='Space'||e.code==='Enter'||d)){reset();startGame();if(SUPER&&d)held[d]=true}e.preventDefault();return}
   if(d){hop(d);e.preventDefault()}
@@ -553,16 +563,16 @@ function step(dt){
     var py=P.y+(P.ride?-0.05:0);
     if(SUPER){
       var tm=performance.now()/1000,rk=P.run?1:0;P.rk+=(rk-P.rk)*Math.min(1,dt*14);
-      py=P.swim?-0.3+Math.sin(tm*9)*0.05:Math.abs(Math.sin(tm*20))*0.1*P.rk;
+      py=(P.jy>0.02?0:(P.swim?-0.3+Math.sin(tm*9)*0.05:Math.abs(Math.sin(tm*20))*0.1*P.rk))+P.jy;
       bodyG.rotation.x=-0.6*P.rk;bodyG.position.y=0.38+0.12*P.rk;headG.position.set(0,-0.07*P.rk,-0.05*P.rk);
       var fl=Math.sin(tm*20)*0.15*P.rk;
       wL.rotation.x=wR.rotation.x=1.2*P.rk+fl;wL.position.z=wR.position.z=0.02+0.26*P.rk;wL.position.y=wR.position.y=0.02+0.05*P.rk;
       if(P.punch>0){var pu=1-Math.abs(P.punch/0.3*2-1);fist.position.z=-0.55-0.5*pu;bodyG.rotation.x=-0.3}
       if(P.swim&&P.run&&Math.random()<dt*12)burst(P.x,0.05,z,0xbfe4ff,1,1.2,1.8);
-      shadow.visible=!P.swim;
+      shadow.visible=!P.swim||P.jy>0.3;
     }
     pivot.position.set(P.x,py,z);pm.scale.set(P.sx,P.sy,P.sx);
-    shadow.position.set(P.x,0.02,z);if(!SUPER)shadow.visible=true;shadow.scale.setScalar(1-P.y*0.5);
+    shadow.position.set(P.x,0.02,z);if(!SUPER)shadow.visible=true;shadow.scale.setScalar(Math.max(0.3,1-(P.y+P.jy)*0.3));
   }else if(P.dead){
     var D=P.dead;D.t+=dt;deadT=D.t;shadow.visible=false;
     if(D.kind==='car'||D.kind==='train'){pm.visible=false;splat.visible=true;var u=Math.min(1,D.t*8);splat.scale.set(0.6+0.4*u,1,0.6+0.4*u);pivot.position.y=0}
@@ -574,7 +584,7 @@ function step(dt){
 
 /* ---------- boot ---------- */
 reset();showTitle();hud();
-if(qs.has('debug'))window.__cr={pm:pm,bodyG:bodyG,headG:headG,pivot:pivot,held:held,toggleSuper:toggleSuper,punch:punch,destroyCar:destroyCar,cam:cam,get SUPER(){return SUPER},P:P,lanes:lanes,hop:hop,die:die,step:step,reset:reset,start:startGame,get state(){return state},T:T,scene:scene};
+if(qs.has('debug'))window.__cr={jump:jump,pm:pm,bodyG:bodyG,headG:headG,pivot:pivot,held:held,toggleSuper:toggleSuper,punch:punch,destroyCar:destroyCar,cam:cam,get SUPER(){return SUPER},P:P,lanes:lanes,hop:hop,die:die,step:step,reset:reset,start:startGame,get state(){return state},T:T,scene:scene};
 requestAnimationFrame(function(t){last=t;requestAnimationFrame(frame)});
 })();
 </script>
