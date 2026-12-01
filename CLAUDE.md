@@ -1,0 +1,16 @@
+# Crossy Road?
+
+A game for guyerez.org, exact title **"Crossy Road?"** (with the question mark). Built by Guy. Design not decided yet: ask Guy before building anything big. Pixel-art look, works at phone and desktop widths and on touch.
+
+## Hosting and structure
+- A single static file **`index.html`** (HTML, CSS, JS inline). No framework, bundler, package.json or build step. Use relative asset paths: the game is served under the `/crossyroad/` prefix through a rewrite in the site repo (Petri Planet `vercel.json`, owned by the site/menu chat).
+- Repo slug `crossy-road`: GitHub `guy3r3z/crossy-road`, Vercel project `crossy-road` (preset Other, no build command), site path `/crossyroad`. Not created yet (needs Guy to sign in). Do not push until Guy says.
+- Windows, PowerShell. Node not installed; Python is. Local server: `python -m http.server 3003` (3000 Petri Planet, 3001 Dungeon Runner, 3002 Cube Party probably).
+- Git identity is local config `guy3r3z` / `guy3r3z＠users.noreply.github.com`.
+
+## Shared site rules (match Petri Planet / Dungeon Runner / Cube Party)
+- Font **Press Start 2P** everywhere, one weight.
+- Settings are written by the site menu into localStorage; the game only reads them at load: `pp-theme` (absent = system, else light|dark), `pp-ratio` (absent = auto, else 16:9|9:16|6:5), `pp-pixel` ('0' = pixel filter off), `pp-pixsize` (1-10), `gz-halloween` ('0' = off).
+- Halloween theme automatically Oct 20-31 (local date); `?halloween=1|0` forces.
+- Site login `fetch('/api/auth',{credentials:'same-origin'})` works only on the deployed site; fail quietly. Leaderboards `POST /api/scores` and cloud saves `/api/save` need the site chat to add a board / game id first. Ask Guy before using any of these.
+- When live, message the site/menu chat to add the menu tile (needs a pixel icon) and the `/crossyroad` rewrite.
