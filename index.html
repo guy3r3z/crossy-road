@@ -545,7 +545,7 @@ function showOver(cause){
 }
 function reset(){
   lanes.forEach(function(L){scene.remove(L.g)});lanes.clear();genRow=-1;runT='grass';runLeft=0;lastType='';
-  P.x=0;cam.fx=0;cam.fz=0;
+  P.x=0;cam.fx=0;cam.fz=0;cam.px=undefined;
   ensureLanes(30);
   pm.rotation.z=0;pm.scale.set(1,1,1);pm.visible=true;splat.visible=false;P.jy=0;P.vy=0;P.x=0;P.row=0;P.rz=0;P.punch=0;P.swim=false;P.y=0;P.hop=null;P.ride=null;P.alive=true;P.maxRow=0;P.queued=null;P.dead=null;P.yaw=0;P.sx=P.sy=1;
   pivot.rotation.y=0;pivot.visible=true;pivot.scale.set(1,1,1);pivot.position.set(0,0,0);
@@ -783,7 +783,11 @@ var cam={fx:0,fz:0,yaw:0.35,pit:0.85,d:13};
 function curRZ(){return SUPER?P.rz:(P.hop?P.hop.fr+(P.hop.tr-P.hop.fr)*ease(Math.min(1,P.hop.t)):P.row)}
 function updateCamera(dt){
   var tz=-curRZ(), tx=P.x;
-  var k=1-Math.exp(-16*dt);cam.fx+=(tx-cam.fx)*k;cam.fz+=(tz-cam.fz)*k;
+  // feed-forward on the player's velocity so the camera does not trail behind fast movers (trains, cars)
+  var kf=16;if(cam.px===undefined){cam.px=tx;cam.pz=tz;cam.vx=0;cam.vz=0}
+  if(dt>0){var ivx=clamp((tx-cam.px)/dt,-80,80),ivz=clamp((tz-cam.pz)/dt,-80,80),sm=1-Math.exp(-25*dt);cam.vx+=(ivx-cam.vx)*sm;cam.vz+=(ivz-cam.vz)*sm}
+  cam.px=tx;cam.pz=tz;tx+=cam.vx/kf;tz+=cam.vz/kf;
+  var k=1-Math.exp(-kf*dt);cam.fx+=(tx-cam.fx)*k;cam.fz+=(tz-cam.fz)*k;
   var cp=Math.cos(cam.pit);
   camera.position.set(cam.fx+Math.sin(cam.yaw)*cp*cam.d,Math.sin(cam.pit)*cam.d,cam.fz+Math.cos(cam.yaw)*cp*cam.d);
   camera.lookAt(cam.fx,0.4,cam.fz);
