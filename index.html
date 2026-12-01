@@ -403,7 +403,7 @@ function toggleSuper(byDeath){
     if(P.hop){P.hop=null;P.queued=null}
     P.ride=null;P.rz=P.row;P.y=0;banner('SUPER MODE! HOLD WASD TO RUN, E TO PUNCH',3200);
   }else{
-    P.x=Math.round(P.x);P.row=Math.round(P.rz);P.swim=false;P.y=0;bodyG.rotation.x=0;bodyG.position.y=0.38;headG.position.set(0,0,0);wL.rotation.x=wR.rotation.x=0;wL.position.set(-0.29,0.02,0.02);wR.position.set(0.29,0.02,0.02);wL.scale.set(1,1,1);wR.scale.set(1,1,1);fist.visible=false;
+    P.x=Math.round(P.x);P.row=Math.round(P.rz);P.swim=false;P.y=0;bodyG.rotation.x=0;bodyG.position.y=0.38;headG.position.set(0,0,0);wL.rotation.x=wR.rotation.x=0;wL.position.set(-0.29,0.02,0.02);wR.position.set(0.29,0.02,0.02);wL.scale.set(0.08,0.24,0.42);wR.scale.set(0.08,0.24,0.42);fist.visible=false;
     var L=lanes.get(P.row);
     if(L&&L.type==='river'&&P.alive){var hit=null;for(var i=0;i<L.logs.length;i++){var g=L.logs[i];if(Math.abs(g.x-P.x)<g.len/2+0.1){hit=g;break}}if(hit){P.ride=hit;P.off=P.x-hit.x}else die('water')}
     banner(byDeath?'SUPER MODE LOST':'SUPER MODE OFF',1500);
