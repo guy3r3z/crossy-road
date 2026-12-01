@@ -420,6 +420,7 @@ function checkHits(){
 }
 
 /* ---------- SUPER MODE (type S U P E R) ---------- */
+var FALLEN_LIFE=720; // seconds a fallen tree stays (12 minutes)
 var held={f:false,b:false,l:false,r:false}, falling=[];
 function banner(t,ms){var b=document.getElementById('banner');b.textContent=t;b.className='hud on';setTimeout(function(){b.className='hud'},ms||2500)}
 function toggleSuper(byDeath){
@@ -495,8 +496,8 @@ function updateFalling(dt){
       var u=Math.min(1,f.age/0.55),th=u*u*Math.PI/2;
       f.t.quaternion.setFromAxisAngle(new T.Vector3(f.ax[1],0,-f.ax[0]).normalize(),th);
       if(u>=1){f.landed=true;f.age=0;treeLand(f)}
-    }else if(f.age>12){f.L.g.remove(f.t);falling.splice(i,1)}
-    else if(f.age>11)f.t.scale.setScalar(Math.max(0.05,12-f.age))
+    }else if(f.age>FALLEN_LIFE){f.L.g.remove(f.t);falling.splice(i,1)}
+    else if(f.age>FALLEN_LIFE-1)f.t.scale.setScalar(Math.max(0.05,FALLEN_LIFE-f.age))
   }
 }
 function treeLand(f){
@@ -508,7 +509,7 @@ function treeLand(f){
     if(L.type!=='road'&&L.type!=='river')return;var lz=-L.i;
     if(lz+0.4<zr[0]||lz-0.4>zr[1])return;
     if(L.type==='road')for(var i=0;i<L.cars.length;i++){var c=L.cars[i];if(!c.wreck&&c.x+c.len/2>xr[0]&&c.x-c.len/2<xr[1])destroyCar(L,c)}
-    L.obst.push({x0:xr[0],x1:xr[1],life:12}); // the trunk lies there: blocks traffic and logs for 12 s
+    L.obst.push({x0:xr[0],x1:xr[1],life:FALLEN_LIFE}); // the trunk lies there: blocks traffic and logs for 12 minutes
   });
 }
 
