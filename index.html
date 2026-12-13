@@ -158,7 +158,7 @@ LocalBackend.prototype={
     if(!ok.length){this.save();return Promise.resolve({task:null})}
     var ch=ok[Math.floor(Math.random()*ok.length)],tail=ch.entries[ch.entries.length-1];
     ch.res={by:me,until:t+RESERVE_MS,tailId:tail.id};this.save();
-    return this.pub(tail).then(function(prev){return{task:{chainId:ch.id,tailId:tail.id,step:ch.entries.length,prev:prev},expires:new Date(t+RESERVE_MS).toISOString()}});
+    return this.pub(tail).then(function(prev){return{task:{chainId:ch.id,tailId:tail.id,step:ch.entries.length+1,prev:prev},expires:new Date(t+RESERVE_MS).toISOString()}});
   },
   release:function(chainId){var c=this.cur(),me=ls('tp-name');c.data.chains.forEach(function(ch){if(ch.id===chainId&&ch.res&&ch.res.by===me)ch.res=null});this.save();return Promise.resolve({ok:true})},
   upload:function(kind,blob){var id=uid();return idbPut(id,blob).then(function(){return id})},
@@ -458,6 +458,7 @@ MediaPicker.prototype={
 /* ---------- app ---------- */
 var api=null,me=null,winfo=null,cleanup=null,tick=null;
 function entryEl(e){
+  if(e.removed)return h('div',{class:'quote mute',text:'[removed by a moderator]'});
   if(e.type==='text')return h('div',{class:'quote',text:e.text});
   if(e.type==='drawing'&&e.strokes)return drawingEl(e.strokes);
   var u=safeUrl(e.url);if(!u)return h('div',{class:'quote mute',text:'[missing file]'});
@@ -524,7 +525,7 @@ function viewTask(){
     var t=r.task,done=false,err=h('div',{class:'err'}),composer,getPayload;
     cleanup=function(){if(!done)api.release(t.chainId).catch(function(){})};
     var wantText=t.prev.type!=='text';
-    var head=h('div',{class:'card'},h('div',{class:'step',text:'TURN '+(t.step+1)+' OF THIS CHAIN'}),
+    var head=h('div',{class:'card'},h('div',{class:'step',text:'TURN '+t.step+' OF THIS CHAIN'}),
       h('h2',{text:wantText?'DESCRIBE WHAT YOU SEE':'MAKE THIS PHRASE INTO A PICTURE'}),entryEl(t.prev));
     var send=h('button',{class:'btn pri big',text:'SEND'});
     function finish(p){
