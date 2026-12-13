@@ -4,6 +4,12 @@ A game for guyerez.org, exact title **"Crossy Road?"** (with the question mark).
 
 The previous version (a 3D voxel Crossy Road clone with a Roblox-style camera, a secret SUPER mode, cinematic lighting and water, an endless world and a train easter egg) is preserved in git under the tag `crossy-road-v1` (`git show crossy-road-v1:index.html`, and its CLAUDE.md with all the notes: `git show crossy-road-v1:CLAUDE.md`). Reuse pieces from it only if Guy asks.
 
+## The new game (decided by Guy)
+- A **week-long Gartic Phone**: one public game per week on guyerez.org. Play phase Sunday 00:00 UTC to Saturday 00:00 UTC (Sun..Fri), then a reveal day; old weeks stay viewable. No daily steps and no deadline besides the end of Friday: anyone can **start a chain with a phrase** or **continue a random chain** (phrase -> picture -> phrase -> ...). **A player may appear only once per chain** (this is Guy's rule: you can't take a turn after you acted and someone else did). Picture steps can be a **drawing** (base tools) or an **uploaded image (PNG/JPEG/WEBP/GIF) or video (MP4/WebM/MOV)**.
+- Backend: the **site backend** (the site chat builds it, spec in the notes folder `telephone-api-spec.md`). Storage must stay free: uploads are downsized/compressed in the browser, limits image 4 MB / video 8 MB. **Flash-drive archive**: Guy runs a script on his PC that downloads each finished week to a flash drive (later task, `tools/` script, not part of the site).
+- The front end has `LocalBackend` (in-browser fake with IndexedDB, for testing: `?mock` seeds fake players, `?now=ISO` fakes the clock) and `RemoteBackend` (the real API). Title is still "Crossy Road?" (`GAME_TITLE`), Guy has not named the new game yet.
+- Public uploads need moderation: report button on reveal entries, mod-only remove. Always use `textContent`, never innerHTML, for anything user supplied.
+
 ## Hosting and structure
 - A single static file **`index.html`** (HTML, CSS, JS inline). No framework, bundler, package.json or build step. Use relative asset paths: the game is served under the `/crossyroad/` prefix through a rewrite in the site repo (Petri Planet `vercel.json`, owned by the site/menu chat).
 - Repo slug `crossy-road`: GitHub `guy3r3z/crossy-road`, Vercel project `crossy-road` (preset Other, no build command), site path `/crossyroad`. Not created yet (needs Guy to sign in). Do not push until Guy says.
