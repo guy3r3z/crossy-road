@@ -1,4 +1,4 @@
-# Crossy Road?
+# Long Distance
 
 A pixel-art game for [guyerez.org](https://guyerez.org) (site path `/crossyroad`). Design in progress.
 
